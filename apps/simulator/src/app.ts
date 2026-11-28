@@ -81,12 +81,22 @@ function send(res: ServerResponse, status: number, body: unknown): void {
     'content-type': 'application/json; charset=utf-8',
     'cache-control': 'no-store',
     'x-content-type-options': 'nosniff',
-    'access-control-allow-origin': '*',
-    'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS, HEAD',
-    'access-control-allow-headers':
-      'authorization, content-type, x-operation-id, accept, origin, x-requested-with',
   });
   res.end(encoded);
+}
+
+// Solo los orígenes exactos de SIMULATOR_CORS_ALLOWED_ORIGINS reciben encabezados CORS. Un origen
+// ajeno no recibe 403 para no romper las páginas propias del simulador, que también envían Origin.
+function applyCors(req: IncomingMessage, res: ServerResponse, origins: readonly string[]): void {
+  res.setHeader('vary', 'Origin');
+  const origin = req.headers.origin;
+  if (typeof origin !== 'string' || !origins.includes(origin)) return;
+  res.setHeader('access-control-allow-origin', origin);
+  res.setHeader('access-control-allow-methods', 'GET, POST, PUT, DELETE, OPTIONS, HEAD');
+  res.setHeader(
+    'access-control-allow-headers',
+    'authorization, content-type, x-operation-id, accept, origin, x-requested-with',
+  );
 }
 
 // PostgreSQL no admite U+0000 en texto (22021/22P05): se rechaza como entrada inválida y no como 500.
@@ -174,14 +184,11 @@ export function createSimulator(
 ) {
   return createServer((req, res) => {
     void (async () => {
+      applyCors(req, res, config.corsOrigins);
       if (req.method === 'OPTIONS') {
-        res.writeHead(204, {
-          'access-control-allow-origin': '*',
-          'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS, HEAD',
-          'access-control-allow-headers':
-            'authorization, content-type, x-operation-id, accept, origin, x-requested-with',
-          'access-control-max-age': '86400',
-        });
+        if (res.hasHeader('access-control-allow-origin'))
+          res.setHeader('access-control-max-age', '86400');
+        res.writeHead(204);
         res.end();
         return;
       }
@@ -520,10 +527,6 @@ export function createSimulator(
             'content-length': bytes.length,
             'cache-control': 'no-store',
             'x-content-type-options': 'nosniff',
-            'access-control-allow-origin': '*',
-            'access-control-allow-methods': 'GET, POST, PUT, DELETE, OPTIONS, HEAD',
-            'access-control-allow-headers':
-              'authorization, content-type, x-operation-id, accept, origin, x-requested-with',
           });
           res.end(bytes);
           return;

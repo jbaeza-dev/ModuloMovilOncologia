@@ -22,6 +22,30 @@ export interface SimulatorConfig {
   educationTempDir: string;
   aiServiceUrl: string;
   geminiApiKey?: string | undefined;
+  /** Orígenes de navegador exactos autorizados por CORS; vacío = ninguno (Android no usa CORS). */
+  corsOrigins: string[];
+}
+
+function readCorsOrigins(value: string | undefined): string[] {
+  const origins = [
+    ...new Set(
+      (value ?? '')
+        .split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+    ),
+  ];
+  for (const origin of origins) {
+    let parsed: URL | undefined;
+    try {
+      parsed = new URL(origin);
+    } catch {
+      parsed = undefined;
+    }
+    if (!parsed || parsed.origin !== origin || !['http:', 'https:'].includes(parsed.protocol))
+      throw new Error('SIMULATOR_CORS_ALLOWED_ORIGINS inválido.');
+  }
+  return origins;
 }
 
 /**
@@ -153,6 +177,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): SimulatorConfi
     educationTempDir,
     aiServiceUrl,
     geminiApiKey: env.GEMINI_API_KEY || undefined,
+    corsOrigins: readCorsOrigins(env.SIMULATOR_CORS_ALLOWED_ORIGINS),
     ...(authProvider === 'supabase' ? { authAlgorithm: authAlgorithm as 'ES256' | 'RS256' } : {}),
   };
 }
