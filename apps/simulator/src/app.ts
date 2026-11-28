@@ -99,6 +99,15 @@ function applyCors(req: IncomingMessage, res: ServerResponse, origins: readonly 
   );
 }
 
+// PostgreSQL no admite U+0000 en texto (22021/22P05): se rechaza como entrada inválida y no como 500.
+function hasNullCharacter(value: unknown): boolean {
+  if (typeof value === 'string') return value.includes('\u0000');
+  if (Array.isArray(value)) return value.some(hasNullCharacter);
+  if (value && typeof value === 'object')
+    return Object.entries(value).some(([k, v]) => k.includes('\u0000') || hasNullCharacter(v));
+  return false;
+}
+
 function validateInput(
   operation: OperationId,
   body: unknown,
@@ -106,7 +115,7 @@ function validateInput(
   path: ObjectValue,
 ) {
   const result = validateRequest(operation, { body, query, path });
-  if (!result.valid)
+  if (!result.valid || [body, query, path].some(hasNullCharacter))
     throw new ApiError(
       422,
       'ERROR_VALIDACION',
