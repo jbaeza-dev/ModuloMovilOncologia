@@ -12,10 +12,22 @@ import { testConfig } from './fixtures.js';
 const db = openDatabase(testConfig().databaseUrl);
 const logs: string[] = [];
 let server: Server, base: string;
+async function token() {
+  const cfg = testConfig();
+  return new SignJWT({ cohort: 'quimiocare-demo' })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setSubject(randomUUID())
+    .setIssuer(cfg.authIssuer)
+    .setAudience(cfg.authAudience)
+    .setIssuedAt()
+    .setExpirationTime('1h')
+    .sign(new TextEncoder().encode(cfg.authVerifyKey));
+}
+// Con sesión válida, para probar la validación del contrato (que ocurre después del token).
 async function post(path: string, value: unknown) {
   return fetch(base + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await token()) },
     body: JSON.stringify(value),
   });
 }
@@ -76,10 +88,28 @@ describe('Real HTTP boundary with verified authentication', () => {
       expect(validateResponse('G-03', 401, body).valid).toBe(true);
     },
   );
+  // Hallazgo ZAP del 28-11-2026: sin sesión, la pasarela no debe revelar el contrato de la ruta.
+  it.each([
+    ['/api/gateway/chatbot/consulta', '{}'],
+    ['/api/gateway/recordatorios', '{}'],
+    ['/api/gateway/chatbot/consulta', '{"mensaje":"json roto'],
+    ['/api/gateway/notificaciones/acuses', JSON.stringify({ items: 'x'.repeat(70000) })],
+  ])('without a session answers 401 before reading the body of %s', async (path, body) => {
+    const r = await fetch(base + path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body,
+    });
+    expect(r.status).toBe(401);
+    expect(await r.json()).toMatchObject({ error: { codigo: 'NO_AUTORIZADO' } });
+  });
+  it('without a session answers 401 to undeclared query values', async () => {
+    expect((await fetch(base + '/api/gateway/dispositivo/sesiones?token=secret')).status).toBe(401);
+  });
   it('normalizes malformed JSON without echoing it', async () => {
     const r = await fetch(base + '/api/gateway/chatbot/consulta', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', authorization: 'Bearer ' + (await token()) },
       body: '{"mensaje":"secret chat',
     });
     expect(r.status).toBe(400);
@@ -109,7 +139,9 @@ describe('Real HTTP boundary with verified authentication', () => {
     };
     const items = Array.from({ length: 100 }, () => ({ ...item, operacion_id: randomUUID() }));
     expect(Buffer.byteLength(JSON.stringify({ items }))).toBeGreaterThan(16384);
-    expect((await post('/api/gateway/notificaciones/acuses', { items })).status).toBe(401);
+    // 100 eventos caben: pasan la validación y llegan a la consulta del perfil (servicio ausente).
+    expect((await post('/api/gateway/notificaciones/acuses', { items })).status).not.toBe(413);
+    expect((await post('/api/gateway/notificaciones/acuses', { items })).status).not.toBe(422);
     expect(
       (await post('/api/gateway/notificaciones/acuses', { items: [...items, item] })).status,
     ).toBe(422);
@@ -124,7 +156,10 @@ describe('Real HTTP boundary with verified authentication', () => {
       '/api/gateway/dispositivo/sesiones?limit=2&limit=3',
       '/api/gateway/dispositivo/sesiones/not-a-uuid',
     ])
-      expect((await fetch(base + path)).status).toBe(422);
+      expect(
+        (await fetch(base + path, { headers: { authorization: 'Bearer ' + (await token()) } }))
+          .status,
+      ).toBe(422);
   });
   it('does not expose a clinical upload proxy', async () => {
     expect((await post('/api/v1/pacientes/me/signos-vitales', { temperatura: 38 })).status).toBe(

@@ -135,6 +135,12 @@ export function createApp(
         states.get(req)!.operation = operation.id;
         next();
       },
+      // Sin una sesión válida no se lee ni se valida el cuerpo: así no se revela el contrato de la
+      // ruta. Solo verifica el JWT; el límite de solicitudes y el perfil clínico vienen después.
+      async (req: Request, _res: Response, next: () => void) => {
+        await auth.verify(req.headers.authorization);
+        next();
+      },
       express.json({
         strict: true,
         inflate: false,

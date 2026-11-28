@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { createServer, request } from 'node:http';
 import { once } from 'node:events';
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { SignJWT } from 'jose';
 import { createApp } from '../src/http/app.js';
 import { openDatabase } from '../src/persistence/database.js';
 import { testConfig } from './fixtures.js';
@@ -23,6 +25,15 @@ describe('Operational startup and bounded requests', () => {
   });
   it('bounds an incomplete JSON upload without running a protected action', async () => {
     const config = { ...testConfig(), requestTimeoutMs: 150 };
+    // Con sesión válida: sin ella la pasarela responde 401 sin leer el cuerpo.
+    const jwt = await new SignJWT({ cohort: 'quimiocare-demo' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setSubject(randomUUID())
+      .setIssuer(config.authIssuer)
+      .setAudience(config.authAudience)
+      .setIssuedAt()
+      .setExpirationTime('1h')
+      .sign(new TextEncoder().encode(config.authVerifyKey));
     const db = openDatabase(config.databaseUrl);
     const server = createServer(createApp(config, db, () => {}));
     server.listen(0, '127.0.0.1');
@@ -37,7 +48,11 @@ describe('Operational startup and bounded requests', () => {
             port: address.port,
             path: '/api/gateway/chatbot/consulta',
             method: 'POST',
-            headers: { 'content-type': 'application/json', 'content-length': 100 },
+            headers: {
+              'content-type': 'application/json',
+              'content-length': 100,
+              authorization: 'Bearer ' + jwt,
+            },
           },
           (res) => {
             let body = '';
