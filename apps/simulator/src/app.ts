@@ -185,6 +185,8 @@ export function createSimulator(
   return createServer((req, res) => {
     void (async () => {
       applyCors(req, res, config.corsOrigins);
+      // Aislamiento ante Spectre, como la pasarela. Android nativo no aplica este encabezado.
+      res.setHeader('cross-origin-resource-policy', 'same-origin');
       if (req.method === 'OPTIONS') {
         if (res.hasHeader('access-control-allow-origin'))
           res.setHeader('access-control-max-age', '86400');
