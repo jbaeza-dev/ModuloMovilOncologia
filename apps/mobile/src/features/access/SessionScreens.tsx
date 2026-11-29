@@ -18,6 +18,7 @@ import { useOptionalLocalData } from '../../providers/LocalDataProvider';
 import { formatDate } from '../../data/local/repository';
 import type { SessionSnapshot } from '../../services/session/http-session-types';
 import { registerNativePush } from '../../services/session/native-session';
+import { canUpload } from '../../services/session/response-checks';
 import type { GatewaySesion } from '@quimiocare/contracts';
 const empty: SessionSnapshot = {
   state: 'unconfigured',
@@ -191,7 +192,10 @@ export function OnlineConsentScreen() {
     }
   }
   const term = snapshot.terms,
-    current = snapshot.consent?.consentimiento_actual;
+    current = snapshot.consent?.consentimiento_actual,
+    // Aceptación vigente confirmada por el servidor, aunque los envíos sigan pausados por otra
+    // causa (por ejemplo, un tratamiento aún sin vincular).
+    accepted = canUpload(snapshot.consent ?? null, term ?? null);
   return (
     <Screen mascotPose="lectura" title="Consentimientos">
       <BodyText>Revisa los términos vigentes y si tu aceptación está confirmada.</BodyText>
@@ -224,16 +228,21 @@ export function OnlineConsentScreen() {
         <BodyText>
           {snapshot.uploadAllowed
             ? 'Consentimiento vigente confirmado.'
-            : current?.revocado
-              ? 'El acto anterior está revocado. Se requiere una aceptación nueva.'
-              : 'Los envíos siguen pausados hasta confirmar tu aceptación de los términos vigentes. Necesitas conexión para hacerlo.'}
+            : accepted
+              ? 'Tu aceptación de los términos vigentes está confirmada. Los envíos se activarán cuando se vincule tu tratamiento.'
+              : current?.revocado
+                ? 'El acto anterior está revocado. Se requiere una aceptación nueva.'
+                : 'Los envíos siguen pausados hasta confirmar tu aceptación de los términos vigentes. Necesitas conexión para hacerlo.'}
         </BodyText>
-        {current ? <DetailRow label="Aceptado el" value={current.otorgado_el} /> : null}
-        <BodyText>
-          Necesitas internet para aceptar. Tus registros guardados siguen disponibles sin conexión.
-        </BodyText>
+        {current ? <DetailRow label="Aceptado el" value={formatDate(current.otorgado_el)} /> : null}
+        {accepted ? null : (
+          <BodyText>
+            Necesitas internet para aceptar. Tus registros guardados siguen disponibles sin
+            conexión.
+          </BodyText>
+        )}
       </InfoCard>
-      {term && snapshot.user && !snapshot.uploadAllowed ? (
+      {term && snapshot.user && !snapshot.uploadAllowed && !accepted ? (
         <VisualButton
           label="Acepto y autorizo el tratamiento de mis datos"
           disabled={busy || snapshot.stale}

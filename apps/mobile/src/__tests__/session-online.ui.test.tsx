@@ -25,6 +25,7 @@ jest.mock('expo-router', () => ({
 }));
 jest.mock('expo-router/react-navigation', () => ({ useNavigationState: () => false }));
 import { OnlineConsentScreen } from '../features/access/SessionScreens';
+import { formatDate } from '../data/local/repository';
 const owner = '964d32f1-6941-579f-9f08-b60342194da9',
   term = '8fa30249-41a0-434f-a624-36dfba1c0cd1',
   operation = 'e2f21f9e-9ab1-439c-93b7-9d24e3f52410';
@@ -155,6 +156,36 @@ describe('Online consent in the actual screen and session adapter', () => {
     ).toBeTruthy();
     expect(session.getSnapshot().uploadAllowed).toBe(false);
     expect(mockRouterReplace).toHaveBeenCalledWith('/(tabs)');
+  });
+  // RF-16 en el Redmi (29-11-2026): tras aceptar sin vinculación, la pantalla pedía aceptar otra vez.
+  it('after accepting without linkage, shows the acceptance as confirmed and does not ask again', async () => {
+    const { session } = await setup(false, true);
+    const first = await render(<OnlineConsentScreen />);
+    await waitFor(() =>
+      expect(
+        screen.getByRole('button', { name: 'Acepto y autorizo el tratamiento de mis datos' }).props
+          .accessibilityState.disabled,
+      ).toBe(false),
+    );
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Acepto y autorizo el tratamiento de mis datos' }),
+    );
+    await screen.findByText(/Tu aceptación quedó confirmada/);
+    expect(session.getSnapshot().uploadAllowed).toBe(false);
+    await first.unmount();
+    // El paciente vuelve después a «Consultar mi consentimiento».
+    await render(<OnlineConsentScreen />);
+    expect(
+      await screen.findByText(
+        'Tu aceptación de los términos vigentes está confirmada. Los envíos se activarán cuando se vincule tu tratamiento.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Acepto y autorizo el tratamiento de mis datos' }),
+    ).toBeNull();
+    expect(screen.queryByText(/hasta confirmar tu aceptación/)).toBeNull();
+    expect(screen.queryByText('2026-10-26T12:00:00Z')).toBeNull();
+    expect(screen.getByText(formatDate('2026-10-26T12:00:00Z'))).toBeTruthy();
   });
   it('presents a synthetic definition and enables uploads only after C-16 plus fresh C-15', async () => {
     const { session, bodies } = await setup();
