@@ -1,12 +1,13 @@
 import * as Notifications from 'expo-notifications';
 import { AppIcon as Feather } from '../../components/AppIcon';
-import { useCallback } from 'react';
-import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { AppState, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useFocusEffect } from 'expo-router';
 
 import { ConfirmLogoutButton } from '../../components/ConfirmLogoutButton';
 import { NavigationCard } from '../../components/NavigationCard';
 import { Screen } from '../../components/Screen';
-import { BodyText, InfoCard, SectionTitle } from '../../components/Visual';
+import { BodyText, InfoCard, SectionTitle, VisualButton } from '../../components/Visual';
 import { useFocusedValue } from '../../hooks/use-local-query';
 import { useLocalData } from '../../providers/LocalDataProvider';
 import { useAppTheme } from '../../providers/ThemeProvider';
@@ -28,8 +29,29 @@ export function PreferencesScreen() {
     bumpRemindersRevision,
     trackOperation,
     devices,
+    notificationAdapter,
   } = useLocalData();
   const { theme: appTheme, paletteId, selectPalette } = useAppTheme();
+  // El interruptor guarda la preferencia de la app; Android puede bloquear los avisos aparte.
+  const [androidBlocked, setAndroidBlocked] = useState(false);
+  const checkAndroidPermission = useCallback(async () => {
+    const permission = await notificationAdapter?.getPermissionState().catch(() => null);
+    setAndroidBlocked(
+      !!permission && (permission.status === 'denied' || permission.channelStatus === 'blocked'),
+    );
+  }, [notificationAdapter]);
+  useFocusEffect(
+    useCallback(() => {
+      void checkAndroidPermission();
+    }, [checkAndroidPermission]),
+  );
+  // Al volver de los Ajustes de Android se revisa otra vez el permiso.
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void checkAndroidPermission();
+    });
+    return () => subscription.remove();
+  }, [checkAndroidPermission]);
 
   const loadPrefs = useCallback(
     () =>
@@ -122,11 +144,27 @@ export function PreferencesScreen() {
             color={appTheme.colors.text}
           />
         </Pressable>
-        <BodyText>
-          {prefs.enabled
-            ? 'Tus avisos están activados en este teléfono.'
-            : 'Todos tus avisos están pausados. Tus horarios guardados se conservan.'}
-        </BodyText>
+        {prefs.enabled && androidBlocked ? (
+          <>
+            <Text accessibilityRole="alert" style={styles.blocked}>
+              Avisos bloqueados en Android
+            </Text>
+            <BodyText>
+              Los avisos están activados en QuimioCare, pero las notificaciones están bloqueadas en
+              los Ajustes de Android. No recibirás avisos hasta que las vuelvas a activar.
+            </BodyText>
+            <VisualButton
+              label="Abrir Ajustes de Android"
+              onPress={() => void Linking.openSettings()}
+            />
+          </>
+        ) : (
+          <BodyText>
+            {prefs.enabled
+              ? 'Tus avisos están activados en este teléfono.'
+              : 'Todos tus avisos están pausados. Tus horarios guardados se conservan.'}
+          </BodyText>
+        )}
       </InfoCard>
       <ReliableNoticesCard />
       <NavigationCard
@@ -168,6 +206,7 @@ function useStyles() {
   const colors = appTheme.colors;
   return StyleSheet.create({
     heading: { flex: 1, fontSize: 18, fontWeight: '700', color: colors.text },
+    blocked: { fontSize: 18, fontWeight: '800', color: colors.error },
     disclosure: {
       minHeight: 48,
       flexDirection: 'row',

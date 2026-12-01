@@ -16,7 +16,10 @@ import React from 'react';
 import { act, render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react-native';
 import { normalizedReminder } from '@quimiocare/contracts/agenda';
 import type { GatewayRecordatorio } from '@quimiocare/contracts';
-import { SharedAgendaScreen } from '../features/reminders/SharedAgendaScreen';
+import {
+  AGENDA_LIST_REFRESH_MS,
+  SharedAgendaScreen,
+} from '../features/reminders/SharedAgendaScreen';
 import { SharedAgendaEditScreen } from '../features/reminders/SharedAgendaEditScreen';
 import { ThemeProvider } from '../providers/ThemeProvider';
 import { registerNativePush } from '../services/session/native-session';
@@ -113,6 +116,28 @@ beforeEach(() => {
   mockRefresh.mockResolvedValue(undefined);
 });
 afterEach(cleanup);
+type HostNode = { props?: Record<string, unknown>; children?: (HostNode | string)[] | null };
+// El ScrollView lleva el RefreshControl como elemento React en sus props: se omite al serializar.
+function treeText() {
+  return JSON.stringify(screen.toJSON(), (key, value) =>
+    key === 'refreshControl' ? undefined : value,
+  );
+}
+function refreshControl() {
+  const find = (node: HostNode | string | null): HostNode | null => {
+    if (!node || typeof node === 'string') return null;
+    if (node.props?.refreshControl) return node.props.refreshControl as HostNode;
+    for (const child of node.children ?? []) {
+      const found = find(child);
+      if (found) return found;
+    }
+    return null;
+  };
+  const tree = screen.toJSON() as HostNode | HostNode[] | null;
+  const found = Array.isArray(tree) ? tree.map(find).find(Boolean) : find(tree);
+  if (!found) throw new Error('Sin RefreshControl');
+  return found as { props: { onRefresh: () => void; refreshing: boolean } };
+}
 describe('Agenda compartida: interfaz confirmada', () => {
   it('permite añadir y retirar un horario con selectores y conserva el contrato al guardar', async () => {
     mockParams.id = rule.id;
@@ -301,6 +326,59 @@ describe('Agenda compartida: interfaz confirmada', () => {
     expect(mockRefresh).not.toHaveBeenCalled();
     listeners.forEach((listener) => listener('active'));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+  });
+  // Prueba S02 con dos teléfonos: con la lista abierta, un cambio hecho en otro teléfono no aparecía.
+  it('con la lista abierta consulta la agenda cada 30 s, solo con la app en primer plano', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const { AppState } = require('react-native');
+    const original = Object.getOwnPropertyDescriptor(AppState, 'currentState');
+    const setTimer = jest.spyOn(global, 'setInterval');
+    const clearTimer = jest.spyOn(global, 'clearInterval');
+    try {
+      await render(
+        <ThemeProvider>
+          <SharedAgendaScreen />
+        </ThemeProvider>,
+      );
+      await waitFor(() => expect(screen.getByText('Mi registro diario')).toBeTruthy());
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+      const index = setTimer.mock.calls.findIndex(([, ms]) => ms === AGENDA_LIST_REFRESH_MS);
+      expect(index).toBeGreaterThanOrEqual(0);
+      const tick = setTimer.mock.calls[index]![0] as () => void,
+        id = setTimer.mock.results[index]!.value;
+      mockRefresh.mockClear();
+      Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'background' });
+      await act(async () => tick());
+      expect(mockRefresh).not.toHaveBeenCalled();
+      Object.defineProperty(AppState, 'currentState', { configurable: true, value: 'active' });
+      await act(async () => tick());
+      await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
+      // Al salir de la pantalla se detiene la consulta periódica.
+      expect(id).toBeTruthy();
+      await cleanup();
+      const ids = setTimer.mock.calls.flatMap(([, ms], i) =>
+        ms === AGENDA_LIST_REFRESH_MS ? [setTimer.mock.results[i]!.value] : [],
+      );
+      expect(ids.every((value) => clearTimer.mock.calls.some(([v]) => v === value))).toBe(true);
+    } finally {
+      if (original) Object.defineProperty(AppState, 'currentState', original);
+      else delete AppState.currentState;
+      setTimer.mockRestore();
+      clearTimer.mockRestore();
+    }
+  });
+  it('deslizar hacia abajo actualiza la agenda', async () => {
+    await render(
+      <ThemeProvider>
+        <SharedAgendaScreen />
+      </ThemeProvider>,
+    );
+    await waitFor(() => expect(screen.getByText('Mi registro diario')).toBeTruthy());
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
+    mockRefresh.mockClear();
+    await act(async () => refreshControl().props.onRefresh());
+    await waitFor(() => expect(mockRefresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(refreshControl().props.refreshing).toBe(false));
   });
   it('pausar envía la configuración completa y su versión, sin cambiar la regla optimistamente', async () => {
     await render(
@@ -505,7 +583,7 @@ describe('Lista de horarios confirmados al abrir Mis recordatorios', () => {
       </ThemeProvider>,
     );
     await screen.findByText('Cambio sin confirmar');
-    const output = JSON.stringify(screen.toJSON());
+    const output = treeText();
     expect(output.indexOf(rule.titulo)).toBeGreaterThan(-1);
     expect(output.indexOf(rule.titulo)).toBeLessThan(output.indexOf('Cambio sin confirmar'));
     expect(output.indexOf(rule.titulo)).toBeLessThan(output.indexOf('Estado de los avisos'));
@@ -525,7 +603,7 @@ describe('Lista de horarios confirmados al abrir Mis recordatorios', () => {
     );
     await screen.findByText(latest.titulo);
     expect(screen.getByText(rule.titulo)).toBeTruthy();
-    const output = JSON.stringify(screen.toJSON());
+    const output = treeText();
     expect(output.indexOf(latest.titulo)).toBeLessThan(output.indexOf(rule.titulo));
   });
 });

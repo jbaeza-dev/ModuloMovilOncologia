@@ -437,6 +437,7 @@ describe('Incremento 6: UI de Acceso, Navegación Raíz, Sesión y Asistente', (
           coordinator: {
             reconcile: runtime.reconcile,
             coverage: async () => coverage,
+            setAgendaRefresher: jest.fn(),
             deactivate: () => {
               runtime.closed = true;
             },
@@ -534,7 +535,11 @@ describe('Incremento 6: UI de Acceso, Navegación Raíz, Sesión y Asistente', (
     };
     const runtime = () =>
       ({
-        coordinator: { reconcile: jest.fn(async () => coverage), coverage: async () => coverage },
+        coordinator: {
+          reconcile: jest.fn(async () => coverage),
+          coverage: async () => coverage,
+          setAgendaRefresher: jest.fn(),
+        },
         taskRegistered: true,
         dispose: jest.fn(),
       }) as unknown as Awaited<ReturnType<typeof activateNativeAgenda>>;
