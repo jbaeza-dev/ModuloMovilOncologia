@@ -88,7 +88,7 @@ const rule: GatewayRecordatorio = {
   creado_en: '2026-01-01T00:00:00Z',
   actualizado_en: '2026-01-01T00:00:00Z',
   canal: 'push_con_respaldo_local',
-  respaldo_segundos: 120,
+  respaldo_segundos: 30,
   medicamento_paciente_id: medA.id,
 };
 const listeners = new Set<(state: string) => void>();

@@ -14,8 +14,10 @@ describe('Fidelidad Contractual y Especificaciones de Ejecución', () => {
     const projected = getClinicalAiExecutionDoc();
     const schemas = (projected.components as { schemas: Record<string, unknown> }).schemas;
     for (const source of [clinical, ai]) {
+      // Cada método original queda idéntico; la enmienda C-17 solo agrega un GET aparte.
       for (const [path, operation] of Object.entries(source.paths))
-        expect(projected.paths[path]).toEqual(operation);
+        for (const [method, spec] of Object.entries(operation))
+          expect((projected.paths[path] as Record<string, unknown>)[method]).toEqual(spec);
       for (const [name, schema] of Object.entries(source.components.schemas))
         expect(schemas[name]).toEqual(schema);
     }
@@ -150,6 +152,40 @@ describe('Fidelidad Contractual y Especificaciones de Ejecución', () => {
         .description,
     ).not.toMatch(/misma instalación y el mismo token/);
     expect(gatewaySource.info.version).toBe('1.0.0-objetivo-2026-10-23');
+  });
+  it('la enmienda C-17 agrega la lectura de signos sin tocar el OpenAPI clínico original', () => {
+    const doc = getClinicalAiExecutionDoc();
+    const path = doc.paths['/api/v1/pacientes/me/signos-vitales'] as Record<string, unknown>;
+    expect(path.get).toMatchObject({
+      operationId: 'listar_signos_vitales_propios_api_v1_pacientes_me_signos_vitales_get',
+    });
+    expect(path.post).toBeDefined();
+    expect(
+      Object.keys(
+        (clinical.paths as Record<string, object>)['/api/v1/pacientes/me/signos-vitales']!,
+      ),
+    ).toEqual(['post']);
+  });
+  it('la enmienda del 01-12-2026 fija el respaldo local en 30 s sin tocar la copia original', () => {
+    const doc = getGatewayExecutionDoc() as unknown as {
+      components: { schemas: Record<string, { properties: Record<string, unknown> }> };
+      'x-enmiendas'?: { fecha: string }[];
+    };
+    const schemas = doc.components.schemas;
+    expect(schemas.Recordatorio!.properties.respaldo_segundos).toEqual({ const: 30 });
+    expect(
+      (schemas.Agenda!.properties.politica as { properties: Record<string, unknown> }).properties
+        .respaldo_segundos,
+    ).toEqual({ const: 30 });
+    expect(doc['x-enmiendas']).toEqual(
+      expect.arrayContaining([expect.objectContaining({ fecha: '2026-12-01' })]),
+    );
+    const source = gatewaySource as unknown as {
+      components: { schemas: Record<string, { properties: Record<string, unknown> }> };
+    };
+    expect(source.components.schemas.Recordatorio!.properties.respaldo_segundos).toEqual({
+      const: 120,
+    });
   });
   it('el documento de ejecución de gateway preserva sus 13 operaciones contractuales', () => {
     const doc = getGatewayExecutionDoc();

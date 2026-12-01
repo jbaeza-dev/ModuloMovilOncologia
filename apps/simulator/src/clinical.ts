@@ -8,6 +8,7 @@ import { requireConsent } from './consent.js';
 import { loadForm, validateAnswers } from './forms.js';
 import { consumeLostAck, scenarioFor } from './scenarios.js';
 import type { EproInput, ObjectValue, ScenarioState, SignsInput } from './types.js';
+import { VITALS_HISTORY_DEFAULT_LIMIT } from '@quimiocare/contracts';
 
 export function checkCaptureDate(value: string, now = Date.now()): void {
   const timestamp = Date.parse(value);
@@ -117,6 +118,35 @@ export async function recordSign(db: Database, patientId: string, input: SignsIn
     await requireConsent(client, patientId, state);
     const result = await saveSign(client, patientId, input);
     return { ...result, dropResponse: await consumeLostAck(client, state, 'signos') };
+  });
+}
+
+/**
+ * C-17 (enmienda del 01-12-2026): signos ya recibidos del propio paciente, del más reciente al más
+ * antiguo, para que el historial sea el mismo en todos sus teléfonos. Solo filas de este paciente.
+ */
+export async function listOwnSigns(db: Database, patientId: string, query: ObjectValue) {
+  const limit = typeof query.limit === 'number' ? query.limit : VITALS_HISTORY_DEFAULT_LIMIT;
+  const since = typeof query.desde === 'string' ? query.desde : null;
+  return transaction(db, async (client) => {
+    await requireClinicalProfile(client, patientId);
+    const filter =
+      'paciente_id=$1 AND ($2::timestamptz IS NULL OR (request->>' +
+      "'fecha_registro')::timestamptz >= $2::timestamptz)";
+    const total = await one<{ total: string }>(
+      client,
+      `SELECT count(*) AS total FROM qc_demo_signo WHERE ${filter}`,
+      [patientId, since],
+    );
+    const rows = await client.query<{ respuesta: ObjectValue }>(
+      `SELECT respuesta FROM qc_demo_signo WHERE ${filter}
+       ORDER BY (request->>'fecha_registro')::timestamptz DESC, id DESC LIMIT $3`,
+      [patientId, since, limit],
+    );
+    return {
+      status: 200,
+      body: { total: Number(total?.total ?? 0), signos: rows.rows.map((row) => row.respuesta) },
+    };
   });
 }
 

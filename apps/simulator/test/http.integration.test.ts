@@ -434,6 +434,48 @@ describe('authenticated HTTP against persistent PostgreSQL', () => {
       ).status,
     ).toBe(404);
   });
+  // Enmienda C-17 (01-12-2026): el historial de signos es el mismo en todos los teléfonos del paciente.
+  it('C-17 lists only the session patient signs, newest first, with limit and desde', async () => {
+    const a = await session('A'),
+      b = await session('B');
+    await accept(a.access_token);
+    await accept(b.access_token);
+    const at = (minutes: number) => new Date(Date.now() - minutes * 60000).toISOString();
+    const older = { ...sign(), fecha_registro: at(120) },
+      newer = { ...sign(), fecha_registro: at(5), pulso: 80 },
+      foreign = { ...sign(), fecha_registro: at(10) };
+    for (const [token, body] of [
+      [a.access_token, older],
+      [a.access_token, newer],
+      [b.access_token, foreign],
+    ] as const)
+      expect(
+        (await call('/api/v1/pacientes/me/signos-vitales', { method: 'POST', token, body })).status,
+      ).toBe(201);
+    const all = await call<{ total: number; signos: { id: string; pulso: number }[] }>(
+      '/api/v1/pacientes/me/signos-vitales',
+      { token: a.access_token },
+    );
+    expect(all.status).toBe(200);
+    expect(validateResponse('C-17', 200, all.body).valid).toBe(true);
+    expect(all.body.signos.map((v) => v.id)).toEqual([newer.id, older.id]);
+    expect(all.body.total).toBe(2);
+    const limited = await call<{ total: number; signos: { id: string }[] }>(
+      '/api/v1/pacientes/me/signos-vitales?limit=1',
+      { token: a.access_token },
+    );
+    expect(limited.body.signos.map((v) => v.id)).toEqual([newer.id]);
+    expect(limited.body.total).toBe(2);
+    const recent = await call<{ total: number; signos: { id: string }[] }>(
+      '/api/v1/pacientes/me/signos-vitales?desde=' + encodeURIComponent(at(60)),
+      { token: a.access_token },
+    );
+    expect(recent.body.signos.map((v) => v.id)).toEqual([newer.id]);
+    expect(
+      (await call('/api/v1/pacientes/me/signos-vitales?limit=0', { token: a.access_token })).status,
+    ).toBe(422);
+    expect((await call('/api/v1/pacientes/me/signos-vitales')).status).toBe(401);
+  });
   it('persists signs and cuts ACK after commit; retry is200 with one row visible through a fresh DB connection', async () => {
     const a = await session();
     await accept(a.access_token);

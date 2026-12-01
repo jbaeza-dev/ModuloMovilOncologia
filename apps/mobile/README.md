@@ -18,7 +18,7 @@ La historia de cada incremento, con sus escenarios de aceptación de ese momento
 | Orientación de síntomas | Motor de reglas versionado que orienta en A1, A2, B, C o D. La definición sigue en `draft` y se evalúa en modo sintético.             |
 | Educación               | 42 infografías verificadas por SHA-256, 44 videos de YouTube y 4 podcasts (CUIDAQUIMIO).                                              |
 | Reportes                | PDF (expo-print) y Excel (SheetJS) de 7, 30 o 90 días, cifrados en el teléfono. Identifican al paciente con nombre y RUT (ver abajo). |
-| Recordatorios y agenda  | Recordatorios locales y agenda compartida con el gateway: push a la hora y respaldo local 120 s después.                              |
+| Recordatorios y agenda  | Recordatorios locales y agenda compartida con el gateway: push a la hora y respaldo local 30 s después.                               |
 | Medicamentos del día    | Confirmación de tomas (tomada u omitida) con historial de correcciones.                                                               |
 | Asistente               | Consultas vía gateway, 15 s de límite, 2.000 caracteres, aviso permanente de que no reemplaza al equipo médico.                       |
 | Perfil y preferencias   | Tratamiento, equipo tratante, código de vinculación, dispositivos, almacenamiento, 4 paletas accesibles y guía de ahorro de batería.  |

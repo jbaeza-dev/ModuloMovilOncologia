@@ -507,7 +507,7 @@ describe('Inicio con horarios de agenda compartida', () => {
     creado_en: '2026-10-01T00:00:00Z',
     actualizado_en: '2026-10-01T00:00:00Z',
     canal: 'push_con_respaldo_local',
-    respaldo_segundos: 120,
+    respaldo_segundos: 30,
   };
   const jobs = ['0800', '0900'].map((time) => ({
     occurrence_id: rule.id + ':1:2026-11-04:' + time,
@@ -536,7 +536,7 @@ describe('Inicio con horarios de agenda compartida', () => {
     jest.restoreAllMocks();
     jest.useRealTimers();
   });
-  it('muestra la hora elegida sin sumar los dos minutos del respaldo', async () => {
+  it('muestra la hora elegida sin sumar los segundos del respaldo', async () => {
     await render(<HomeScreen />);
     expect(await screen.findByText('Hoy a las 08:00')).toBeTruthy();
     expect(screen.queryByText('Hoy a las 08:02')).toBeNull();

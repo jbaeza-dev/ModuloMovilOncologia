@@ -18,3 +18,9 @@ export type {
   GatewayRecordatorioEnvelope,
   GatewayAgenda,
 } from './own-gateway.js';
+export type { ClinicalListaSignosVitalesResponse } from './own-clinical.js';
+export {
+  VITALS_HISTORY_DEFAULT_LIMIT,
+  VITALS_HISTORY_MAX_LIMIT,
+  VITALS_HISTORY_PATH,
+} from './vitals-history.js';

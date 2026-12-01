@@ -22,6 +22,11 @@
       "types": "./src/agenda.ts",
       "react-native": "./src/agenda.ts",
       "import": "./dist/src/agenda.js"
+    },
+    "./vitals-history": {
+      "types": "./src/vitals-history.ts",
+      "react-native": "./src/vitals-history.ts",
+      "import": "./dist/src/vitals-history.js"
     }
   },
   "scripts": {

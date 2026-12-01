@@ -1,5 +1,6 @@
 import extension from '../schemas/agenda-medication-v1.schema.json' with { type: 'json' };
 import type { ContractDocument, JsonObject } from './documents.js';
+import { BACKUP_SECONDS } from './agenda.js';
 
 /** Extend an execution copy only; never mutate copied upstream schemas or push payloads. */
 export function withMedicationBinding(source: ContractDocument): ContractDocument {
@@ -23,6 +24,39 @@ export function withMedicationBinding(source: ContractDocument): ContractDocumen
     ];
   }
   document.info = { ...document.info, version: '1.1.0' };
+  return document;
+}
+
+/**
+ * Enmienda del 01-12-2026: la alarma local de respaldo suena 30 s después de la hora en vez de 120 s.
+ * En la prueba con dos teléfonos (30-11-2026) el push llegó entre 2 y 8 min tarde en un Redmi con
+ * la pantalla apagada; con 120 s el aviso salía siempre con 2 min de atraso. El gateway envía el
+ * push entre 0 y 4 s después de la hora, así que con 30 s el push sigue siendo el canal principal.
+ */
+export function withFastBackup(source: ContractDocument): ContractDocument {
+  const document = structuredClone(source);
+  const schemas = document.components.schemas as Record<string, JsonObject>;
+  const reminder = (schemas.Recordatorio?.properties as JsonObject | undefined)
+    ?.respaldo_segundos as JsonObject | undefined;
+  const policy = (
+    (schemas.Agenda?.properties as JsonObject | undefined)?.politica as JsonObject | undefined
+  )?.properties as JsonObject | undefined;
+  if (!reminder || !policy?.respaldo_segundos) throw new Error('Missing gateway backup policy');
+  reminder.const = BACKUP_SECONDS;
+  (policy.respaldo_segundos as JsonObject).const = BACKUP_SECONDS;
+  const root = document as unknown as JsonObject;
+  const notices = root['x-politica-notificaciones'] as JsonObject | undefined;
+  if (notices) notices.respaldo_segundos = BACKUP_SECONDS;
+  root['x-enmiendas'] = [
+    ...((root['x-enmiendas'] as unknown[] | undefined) ?? []),
+    {
+      fecha: '2026-12-01',
+      cambio:
+        'respaldo_segundos pasa de 120 a 30 en Recordatorio, Agenda.politica y el payload push.',
+      motivo:
+        'Con el push retrasado por el sistema del teléfono, el aviso salía 2 min tarde; con 30 s el respaldo cubre antes y el push sigue llegando primero cuando no se retrasa.',
+    },
+  ];
   return document;
 }
 
