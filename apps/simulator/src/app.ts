@@ -32,6 +32,7 @@ import {
   consumeLinkCode,
   createLinkCode,
   formForScenario,
+  listOwnSigns,
   patientData,
   recordEpro,
   recordSign,
@@ -152,6 +153,7 @@ function operationFor(
     ['POST', '/api/v1/pacientes/me/codigo-vinculacion', 'C-05'],
     ['POST', '/api/v1/pacientes/me/signos-vitales', 'C-06'],
     ['POST', '/api/v1/pacientes/me/signos-vitales/sync', 'C-07'],
+    ['GET', '/api/v1/pacientes/me/signos-vitales', 'C-17'],
     ['GET', '/api/v1/formularios/activo', 'C-08'],
     ['GET', '/api/v1/contenido-educativo', 'C-11'],
     ['GET', '/api/v1/contenido-educativo/categorias', 'C-12'],
@@ -584,6 +586,9 @@ export function createSimulator(
           };
           break;
         }
+        case 'C-17':
+          result = await listOwnSigns(db, principal!.id, query);
+          break;
         case 'C-09':
           result = { status: 200, body: await loadForm(db, String(params.formulario_id)) };
           break;

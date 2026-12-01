@@ -24,10 +24,14 @@ const captured = '2026-10-25T10:20:30Z';
 const signs = { id, fecha_registro: captured, pulso: 72, temperatura: 36.6 };
 
 describe('versioned operation boundary', () => {
-  it('preserves exactly 36 operations and their aliases/authoritative operationIds', () => {
-    expect(operations).toHaveLength(36);
-    expect(new Set(operations.map((op) => op.id)).size).toBe(36);
-    expect(operations.filter((op) => op.service === 'clinical')).toHaveLength(16);
+  it('preserves the 36 original operations plus the own C-17 and their aliases/operationIds', () => {
+    expect(operations).toHaveLength(37);
+    expect(new Set(operations.map((op) => op.id)).size).toBe(37);
+    expect(operations.filter((op) => op.service === 'clinical')).toHaveLength(17);
+    // Enmienda del 01-12-2026: la lectura propia continúa la numeración después del inventario.
+    expect(findOperation('clinical', 'GET', '/api/v1/pacientes/me/signos-vitales')?.id).toBe(
+      'C-17',
+    );
     expect(operations.filter((op) => op.service === 'gateway')).toHaveLength(13);
     expect(findOperation('clinical', 'post', '/api/v1/pacientes/me/signos-vitales')?.id).toBe(
       'C-06',
@@ -108,6 +112,22 @@ describe('versioned operation boundary', () => {
     expect(validateRequest('C-09', { path: { formulario_id: id } }).valid).toBe(true);
     expect(validateRequest('C-09', { path: { formulario_id: 'bad' } }).valid).toBe(false);
     expect(validateRequest('C-09').valid).toBe(false);
+  });
+  it('C-17 lee solo con limit 1..200 y desde ISO, y devuelve una lista de SignoVitalResponse', () => {
+    const query = parseQuery('C-17', new URLSearchParams('limit=50&desde=2026-11-01T00:00:00Z'));
+    expect(query).toMatchObject({ limit: 50, desde: '2026-11-01T00:00:00Z' });
+    expect(validateRequest('C-17', { query }).valid).toBe(true);
+    expect(validateRequest('C-17', {}).valid).toBe(true);
+    for (const bad of ['limit=0', 'limit=201', 'desde=ayer'])
+      expect(
+        validateRequest('C-17', { query: parseQuery('C-17', new URLSearchParams(bad)) }).valid,
+      ).toBe(false);
+    const stored = { ...signs, fecha_subida: captured, sincronizado: true };
+    expect(validateResponse('C-17', 200, { total: 1, signos: [stored] }).valid).toBe(true);
+    expect(validateResponse('C-17', 200, { total: 1 }).valid).toBe(false);
+    expect(validateResponse('C-17', 200, { total: 1, signos: [stored], extra: 1 }).valid).toBe(
+      false,
+    );
   });
   it('parses query transport scalars without permissive numbers, duplicate values or body coercion', () => {
     const query = parseQuery('C-11', new URLSearchParams('limit=10&skip=0'));

@@ -1,6 +1,6 @@
 import { AppIcon as Feather } from '../../components/AppIcon';
 import { WeeklyVitalsChart } from './WeeklyVitalsChart';
-import { router, useLocalSearchParams, useNavigation } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams, useNavigation } from 'expo-router';
 import { usePreventRemove } from 'expo-router/react-navigation';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -8,6 +8,7 @@ import {
   Alert,
   Modal,
   Pressable,
+  RefreshControl,
   SectionList,
   StyleSheet,
   Text,
@@ -37,6 +38,7 @@ import {
 } from '../../data/local/repository';
 import { validateVitalInput, type VitalInput } from '../../data/local/validation';
 import { useFocusedList, useFocusedValue } from '../../hooks/use-local-query';
+import { pullVitalsHistory } from '../../data/sync/vitals-history';
 import { useCivilDay } from '../../hooks/use-civil-day';
 import { ClinicalRevisionContext } from '../../providers/QueryRevision';
 import { useLocalData } from '../../providers/LocalDataProvider';
@@ -89,7 +91,7 @@ function RecordCard({ item }: { item: VitalWithSyncRecord }) {
 }
 
 export function VitalsDataScreen() {
-  const { repository, patientId } = useLocalData();
+  const { repository, patientId, identitySession, clinicalStore } = useLocalData();
   const { theme: appTheme } = useAppTheme();
   const [days, setDays] = useState<7 | 30 | 90>(7);
   const styles = useStyles();
@@ -99,10 +101,14 @@ export function VitalsDataScreen() {
     () => (repository ? repository.vitals(sinceDays(days), 500, 0) : Promise.resolve([])),
     [repository, days],
   );
-  const { value: chartRecords } = useFocusedValue(chartLoad, [] as VitalWithSyncRecord[], {
-    queryKey: `${patientId ?? 'default'}:vitals:chart:${days}`,
-    context: ClinicalRevisionContext,
-  });
+  const { value: chartRecords, refresh: refreshChart } = useFocusedValue(
+    chartLoad,
+    [] as VitalWithSyncRecord[],
+    {
+      queryKey: `${patientId ?? 'default'}:vitals:chart:${days}`,
+      context: ClinicalRevisionContext,
+    },
+  );
 
   // Lista paginada a 10 registros por página
   const load = useCallback(
@@ -115,6 +121,36 @@ export function VitalsDataScreen() {
     context: ClinicalRevisionContext,
     pageSize: 10,
   });
+
+  // C-17: agrega los signos que el equipo médico ya recibió desde otros teléfonos de la cuenta.
+  const [refreshing, setRefreshing] = useState(false);
+  // refresh cambia en cada render: se lee desde una ref para no repetir la descarga.
+  const refreshViews = useRef(() => {});
+  refreshViews.current = () => {
+    list.refresh();
+    refreshChart();
+  };
+  const pullFromServer = useCallback(async () => {
+    if (!identitySession || !clinicalStore || clinicalStore.closed) return;
+    const added = await pullVitalsHistory(
+      (service, path) => identitySession.request(service, path),
+      clinicalStore.connection,
+      clinicalStore.scope.localPatientId,
+    ).catch(() => 0);
+    if (added) refreshViews.current();
+  }, [identitySession, clinicalStore]);
+  useFocusEffect(
+    useCallback(() => {
+      void pullFromServer();
+    }, [pullFromServer]),
+  );
+  const pullToRefresh = useCallback(() => {
+    setRefreshing(true);
+    void pullFromServer().finally(() => {
+      refreshViews.current();
+      setRefreshing(false);
+    });
+  }, [pullFromServer]);
 
   const day = useCivilDay();
   const sections = useMemo(
@@ -136,6 +172,15 @@ export function VitalsDataScreen() {
           </View>
         )}
         contentContainerStyle={styles.list}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={pullToRefresh}
+            colors={[appTheme.colors.primary]}
+            tintColor={appTheme.colors.primary}
+            accessibilityLabel="Actualizar historial"
+          />
+        }
         ListHeaderComponent={
           <View style={styles.stack}>
             <View style={styles.headerButtons}>
@@ -165,7 +210,10 @@ export function VitalsDataScreen() {
               ))}
             </View>
             <WeeklyVitalsChart records={chartRecords ?? []} days={days} />
-            <BodyText>Las mediciones se guardan en este dispositivo.</BodyText>
+            <BodyText>
+              Ves tus mediciones de este teléfono y las que tu equipo médico ya recibió desde tus
+              otros teléfonos.
+            </BodyText>
           </View>
         }
         ListEmptyComponent={

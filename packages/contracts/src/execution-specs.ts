@@ -1,5 +1,4 @@
 import preparation from '../specs/openapi-simulador-preparacion-v1.json' with { type: 'json' };
-import clinical from '../specs/openapi-clinico-rc32-bundle.json' with { type: 'json' };
 import ai from '../specs/openapi-ia-rc31.json' with { type: 'json' };
 import evaluation from '../specs/openapi-simulador-evaluacion-v1.json' with { type: 'json' };
 import { documents, type ContractDocument, type JsonObject } from './documents.js';
@@ -35,13 +34,14 @@ export const DEFAULT_EVALUATION_SERVERS: ServerConfig[] = [
 
 /**
  * Genera el documento de ejecución unificado para la interfaz de documentación
- * de las 17 operaciones contractuales (16 Clínicas + 1 IA).
+ * de las operaciones contractuales (16 clínicas, la enmienda propia C-17 y 1 IA).
  * Adapta exclusivamente los servidores y fusiona esquemas sin mutar los contratos originales.
  */
 export function getClinicalAiExecutionDoc(
   servers: ServerConfig[] = DEFAULT_CLINICAL_SERVERS,
 ): ContractDocument {
-  const clinicalDoc = clinical as unknown as ContractDocument;
+  // Copia de ejecución con la enmienda propia C-17; el OpenAPI original no cambia.
+  const clinicalDoc = documents.clinical;
   const aiDoc = ai as unknown as ContractDocument;
 
   const mergedPaths: JsonObject = {
@@ -65,10 +65,10 @@ export function getClinicalAiExecutionDoc(
   return {
     openapi: '3.1.0',
     info: {
-      title: 'QuimioCare — Contrato Clínico e IA Unificado (17 Operaciones)',
+      title: 'QuimioCare — Contrato Clínico e IA Unificado (18 Operaciones)',
       version: '1.0.0-rc32-local',
       description:
-        'Documento de ejecución local que unifica las 16 operaciones clínicas acordadas y la operación de IA (IA-01), manteniendo estricta fidelidad con los esquemas originales.',
+        'Documento de ejecución local que unifica las 16 operaciones clínicas acordadas, la enmienda propia C-17 del 01-12-2026 (lectura de signos propios) y la operación de IA (IA-01), sin modificar los esquemas originales.',
     },
     servers,
     paths: mergedPaths as ContractDocument['paths'],

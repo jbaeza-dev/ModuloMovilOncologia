@@ -23,6 +23,8 @@ module.exports = {
   moduleNameMapper: {
     '^@quimiocare/contracts/forms$': '<rootDir>/../../packages/contracts/src/forms.ts',
     '^@quimiocare/contracts/agenda$': '<rootDir>/../../packages/contracts/src/agenda.ts',
+    '^@quimiocare/contracts/vitals-history$':
+      '<rootDir>/../../packages/contracts/src/vitals-history.ts',
   },
   testMatch: ['**/__tests__/**/*.ui.test.[jt]s?(x)'],
   transformIgnorePatterns: [

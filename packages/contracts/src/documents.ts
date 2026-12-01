@@ -1,4 +1,5 @@
 import { withFastBackup, withMedicationBinding, withPhoneRelease } from './gateway-extension.js';
+import { OWN_OPERATIONS, withVitalsHistory } from './clinical-extension.js';
 import clinical from '../specs/openapi-clinico-rc32-bundle.json' with { type: 'json' };
 import ai from '../specs/openapi-ia-rc31.json' with { type: 'json' };
 import gateway from '../specs/openapi-gateway-quimiocare-v1.json' with { type: 'json' };
@@ -33,17 +34,18 @@ export interface ContractDocument {
 }
 // The cast only describes document structure; payload validation is performed by AJV below.
 export const documents = {
-  clinical,
+  clinical: withVitalsHistory(clinical as unknown as ContractDocument),
   ai,
   gateway: withFastBackup(
     withPhoneRelease(withMedicationBinding(gateway as unknown as ContractDocument)),
   ),
   demo,
 } as unknown as Record<Service, ContractDocument>;
+/** Inventario original del paquete 1.0 (sin las operaciones propias). */
 export const contractInventory = inventory;
 
 export type OperationId =
-  | `C-${'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '16'}`
+  | `C-${'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '16' | '17'}`
   | 'IA-01'
   | `G-${'01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13'}`
   | `D-${'01' | '02' | '03' | '04' | '05' | '06'}`;
@@ -58,22 +60,25 @@ export interface ContractOperation {
 const services = { Clínica: 'clinical', IA: 'ai', Gateway: 'gateway', Demo: 'demo' } as const;
 const prefixes = { clinical: 'C', ai: 'IA', gateway: 'G', demo: 'D' } as const;
 const counters: Record<Service, number> = { clinical: 0, ai: 0, gateway: 0, demo: 0 };
-export const operations: readonly ContractOperation[] = inventory.map((item) => {
-  const service = services[item.servicio as keyof typeof services];
-  if (!service) throw new Error('Unknown contract service');
-  const spec = documents[service].paths[item.ruta]?.[item.metodo.toLowerCase()];
-  if (!spec || Array.isArray(spec) || spec.operationId !== item.operationId)
-    throw new Error('Inventory/OpenAPI mismatch');
-  counters[service] += 1;
-  return {
-    id: `${prefixes[service]}-${String(counters[service]).padStart(2, '0')}` as OperationId,
-    service,
-    method: item.metodo,
-    path: item.ruta,
-    upstreamOperationId: spec.operationId,
-    spec,
-  };
-});
+// Las operaciones propias van después del inventario original: sus alias continúan la numeración.
+export const operations: readonly ContractOperation[] = [...inventory, ...OWN_OPERATIONS].map(
+  (item) => {
+    const service = services[item.servicio as keyof typeof services];
+    if (!service) throw new Error('Unknown contract service');
+    const spec = documents[service].paths[item.ruta]?.[item.metodo.toLowerCase()];
+    if (!spec || Array.isArray(spec) || spec.operationId !== item.operationId)
+      throw new Error('Inventory/OpenAPI mismatch');
+    counters[service] += 1;
+    return {
+      id: `${prefixes[service]}-${String(counters[service]).padStart(2, '0')}` as OperationId,
+      service,
+      method: item.metodo,
+      path: item.ruta,
+      upstreamOperationId: spec.operationId,
+      spec,
+    };
+  },
+);
 export function getOperation(id: OperationId): ContractOperation {
   const operation = operations.find((value) => value.id === id);
   if (!operation) throw new Error(`Unknown contract operation: ${id}`);

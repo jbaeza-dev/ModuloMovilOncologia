@@ -214,7 +214,7 @@ export function createPatientRepository(
 
     latestVital() {
       return database.first<VitalWithSyncRecord>(
-        `SELECT v.*, ${clinicalHook ? `COALESCE(${visibleCommandStatusSql('v.id')}, CASE WHEN c.estado='enviado' THEN 'enviado' ELSE 'guardado_local' END)` : 'c.estado'} AS estado_envio${clinicalHook ? ", 'powersync' AS gestor_envio" : ''}
+        `SELECT v.*, ${clinicalHook ? `COALESCE(${visibleCommandStatusSql('v.id')}, CASE WHEN c.estado='enviado' OR (c.estado IS NULL AND v.fecha_subida IS NOT NULL) THEN 'enviado' ELSE 'guardado_local' END)` : 'c.estado'} AS estado_envio${clinicalHook ? ", 'powersync' AS gestor_envio" : ''}
          FROM signos_vitales AS v
          LEFT JOIN cola_envio AS c
            ON c.tipo_entidad = 'signos_vitales' AND c.registro_id = v.id
@@ -226,7 +226,7 @@ export function createPatientRepository(
 
     vital(id: string) {
       return database.first<VitalWithSyncRecord>(
-        `SELECT v.*, ${clinicalHook ? `COALESCE(${visibleCommandStatusSql('v.id')}, CASE WHEN c.estado='enviado' THEN 'enviado' ELSE 'guardado_local' END)` : 'c.estado'} AS estado_envio${clinicalHook ? ", 'powersync' AS gestor_envio" : ''}
+        `SELECT v.*, ${clinicalHook ? `COALESCE(${visibleCommandStatusSql('v.id')}, CASE WHEN c.estado='enviado' OR (c.estado IS NULL AND v.fecha_subida IS NOT NULL) THEN 'enviado' ELSE 'guardado_local' END)` : 'c.estado'} AS estado_envio${clinicalHook ? ", 'powersync' AS gestor_envio" : ''}
          FROM signos_vitales AS v
          LEFT JOIN cola_envio AS c
            ON c.tipo_entidad = 'signos_vitales' AND c.registro_id = v.id
@@ -237,7 +237,7 @@ export function createPatientRepository(
 
     vitals(since: string, limit = 30, offset = 0) {
       return database.all<VitalWithSyncRecord>(
-        `SELECT v.*, ${clinicalHook ? `COALESCE(${visibleCommandStatusSql('v.id')}, CASE WHEN c.estado='enviado' THEN 'enviado' ELSE 'guardado_local' END)` : 'c.estado'} AS estado_envio${clinicalHook ? ", 'powersync' AS gestor_envio" : ''}
+        `SELECT v.*, ${clinicalHook ? `COALESCE(${visibleCommandStatusSql('v.id')}, CASE WHEN c.estado='enviado' OR (c.estado IS NULL AND v.fecha_subida IS NOT NULL) THEN 'enviado' ELSE 'guardado_local' END)` : 'c.estado'} AS estado_envio${clinicalHook ? ", 'powersync' AS gestor_envio" : ''}
          FROM signos_vitales AS v
          LEFT JOIN cola_envio AS c
            ON c.tipo_entidad = 'signos_vitales' AND c.registro_id = v.id

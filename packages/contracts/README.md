@@ -38,6 +38,14 @@ El OpenAPI original del gateway (`specs/openapi-gateway-quimiocare-v1.json`) no 
 
 La enmienda de G-02 contradice a propósito la frase «sin transferir» del contrato maestro (punto 125) para el caso de coincidencia completa, por decisión del equipo; el paquete original se conserva intacto y la decisión queda registrada fuera de él.
 
+## Enmiendas propias de la API clínica
+
+El OpenAPI clínico RC3.2 (`specs/openapi-clinico-rc32-bundle.json`) y el inventario original no se modifican. La operación propia se agrega sobre la copia de ejecución en `src/clinical-extension.ts` (`withVitalsHistory`) y continúa la numeración de alias después del inventario (`OWN_OPERATIONS`). La copia de ejecución también se publica en el Swagger del simulador.
+
+| Fecha      | Operación | Enmienda                                                                                                                                                                                                                                                   | Motivo                                                                                                                                                                                                                                                             |
+| ---------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 01-12-2026 | C-17      | `GET /api/v1/pacientes/me/signos-vitales` con `limit` (1 a 200, por defecto 100) y `desde` opcional. Devuelve `ListaSignosVitalesResponse` (`total` y `signos` con `SignoVitalResponse`), solo del paciente de la sesión y del más reciente al más antiguo | En la prueba con dos teléfonos de la misma cuenta (30-11-2026) un signo enviado desde un teléfono no aparecía en el historial del otro: la API original solo permite enviarlos. La app agrega los que faltan como enviados, sin reemplazar ni duplicar los locales |
+
 ## Comandos
 
 - pnpm --filter @quimiocare/contracts generate: genera aliases TypeScript desde components.schemas.
