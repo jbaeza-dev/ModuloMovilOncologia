@@ -1,337 +1,316 @@
 /// <reference types="jest" />
 import React from 'react';
-import { Alert } from 'react-native';
-import { act, render, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
-const mockOriginalFlag = process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW;
-const mockOriginalProfile = process.env.EXPO_PUBLIC_APP_ENV;
-let mockDemo = false;
-let mockPatientId = 'patient-a';
-let mockHasDatabase = false;
+import { Linking } from 'react-native';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+
+let mockTreatment: object | null = { tipo_tratamiento_nombre: 'mFOLFOX6' };
+let mockLatestVital: Record<string, unknown> | null = null;
+let mockUuid = 0;
 const mockSave = jest.fn();
 const mockHistory = jest.fn();
-jest.mock('expo-crypto', () => ({ randomUUID: () => 'synthetic-test-id' }));
-jest.mock('../utils/environment', () => ({ isDemoMode: () => mockDemo }));
+// Igual que en la app, el repositorio del paciente es el mismo objeto entre renders.
+const mockRecords = { latestVital: async () => mockLatestVital };
+jest.mock('expo-crypto', () => ({ randomUUID: () => `ukons-${++mockUuid}` }));
 jest.mock('../providers/LocalDataProvider', () => ({
   useLocalData: () => ({
-    database: mockHasDatabase ? {} : null,
-    patientId: mockPatientId,
-    clinicalStore: mockHasDatabase ? { scope: { environment: 'test' } } : null,
-    runSave: (operation: () => Promise<unknown>) => operation(),
+    database: {},
+    patientId: 'patient-a',
+    clinicalStore: { scope: { environment: 'test' } },
+    runSave: (work: () => Promise<unknown>) => work(),
     isClosing: false,
+    repository: mockRecords,
   }),
 }));
-jest.mock('../features/triage/triage-repository', () => ({
-  createOrientationRepository: () => ({
-    save: (...args: unknown[]) => mockSave(...args),
-    history: (...args: unknown[]) => mockHistory(...args),
-  }),
+jest.mock('../features/profile/IdentityProfileScreens', () => ({
+  useProfileIdentity: () => ({ identity: { treatment: mockTreatment } }),
 }));
+jest.mock('../features/triage/ukons/ukons-repository', () => {
+  const { evaluateUkons } = jest.requireActual('../features/triage/ukons/ukons-engine');
+  return {
+    createUkonsRepository: () => ({
+      save: async (...args: unknown[]) => {
+        mockSave(...args);
+        return evaluateUkons(args[1]);
+      },
+      history: (...args: unknown[]) => mockHistory(...args),
+    }),
+  };
+});
 jest.mock('../components/Screen', () => ({
-  Screen: ({
-    children,
-    bottomAction,
-    fixedHeader,
-  }: {
-    children: React.ReactNode;
-    bottomAction?: React.ReactNode;
-    fixedHeader?: React.ReactNode;
-  }) => {
-    const { View } = jest.requireActual<typeof import('react-native')>('react-native');
+  Screen: ({ children, title }: { children: React.ReactNode; title?: string }) => {
+    const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
     return (
       <View>
-        <View testID="triage-fixed-help">{fixedHeader}</View>
+        <Text>{title}</Text>
         {children}
-        {bottomAction}
       </View>
     );
   },
 }));
-const mockTheme = {
-  colors: {
-    background: '#FFFFFF',
-    surface: '#F5F5F5',
-    mutedSurface: '#E0E0E0',
-    primary: '#00695C',
-    onPrimary: '#FFFFFF',
-    primaryContainer: '#E0F2EF',
-    onPrimaryContainer: '#183B36',
-    border: '#D0D0D0',
-    inputBorder: '#757575',
-    inputBorderFocused: '#00695C',
-    text: '#212121',
-    secondary: '#555555',
-    error: '#B3261E',
-    onError: '#FFFFFF',
-    errorContainer: '#FFDAD6',
-    onErrorContainer: '#410002',
-    success: '#388E3C',
-    warning: '#F57C00',
-    pressed: '#E0E0E0',
-  },
-  spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
-  radius: { sm: 12, md: 18, full: 9999 },
-};
-
 jest.mock('../providers/ThemeProvider', () => ({
-  useAppTheme: () => ({ theme: mockTheme }),
+  useAppTheme: () => ({
+    theme: {
+      colors: {
+        background: '#FFFFFF',
+        surface: '#F5F5F5',
+        mutedSurface: '#E0E0E0',
+        primary: '#00695C',
+        onPrimary: '#FFFFFF',
+        primaryContainer: '#E0F2EF',
+        onPrimaryContainer: '#183B36',
+        border: '#D0D0D0',
+        inputBorder: '#757575',
+        inputBorderFocused: '#00695C',
+        text: '#212121',
+        secondary: '#555555',
+        error: '#B3261E',
+        onError: '#FFFFFF',
+        errorContainer: '#FFDAD6',
+        onErrorContainer: '#410002',
+        success: '#388E3C',
+        warning: '#F57C00',
+        pressed: '#E0E0E0',
+      },
+      spacing: { xs: 4, sm: 8, md: 16, lg: 24, xl: 32 },
+      radius: { sm: 12, md: 18, full: 9999 },
+    },
+  }),
 }));
 
-import { TriageScreen } from '../features/triage/TriageScreen';
-import { questions } from '../features/triage/triage-definition';
-async function beginReview() {
-  const rendered = await render(<TriageScreen />);
-  await fireEvent.press(screen.getByRole('button', { name: 'Comenzar orientación de síntomas' }));
-  return rendered;
+import { parseTemperature, TriageScreen } from '../features/triage/UkonsTriageScreen';
+
+// RNF-08: toda pantalla de la orientación avisa que no entrega diagnósticos ni reemplaza al equipo.
+const avisoRnf08 = /no entrega diagnósticos y no reemplaza la atención/;
+const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
+function avisos() {
+  expect(screen.queryAllByText(avisoRnf08).length).toBeGreaterThan(0);
+  expect(
+    screen.queryAllByText(/UKONS Triage Tool v3 \(2024\).*usada con autorización/).length,
+  ).toBe(1);
 }
 
-describe('orientación v0.5: flujo clínico activo y cambio de cuenta', () => {
+async function basics({
+  temperature = '36,6',
+  tsac = true,
+  unwell = 'No',
+  immunotherapy = 'No',
+}: { temperature?: string | null; tsac?: boolean; unwell?: string; immunotherapy?: string } = {}) {
+  await render(<TriageScreen />);
+  await press('Comenzar');
+  if (temperature === null) await press('No puedo medirla ahora');
+  else
+    await fireEvent.changeText(screen.getByLabelText('Temperatura medida ahora (°C)'), temperature);
+  if (!tsac) await press(/^No: ¿Estás recibiendo quimioterapia/);
+  await press(new RegExp(`^${immunotherapy}: ¿Recibes o has recibido inmunoterapia`));
+  if (tsac) await press(new RegExp(`^${unwell}: ¿Tienes malestar general`));
+}
+
+describe('Orientación de síntomas con UKONS v3', () => {
   beforeEach(() => {
-    mockDemo = false;
-    mockPatientId = 'patient-a';
-    mockHasDatabase = false;
+    mockTreatment = { tipo_tratamiento_nombre: 'mFOLFOX6' };
+    mockLatestVital = null;
     mockSave.mockReset();
     mockHistory.mockReset().mockResolvedValue([]);
-    delete process.env.EXPO_PUBLIC_APP_ENV;
-    delete process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW;
   });
-  afterAll(() => {
-    if (mockOriginalFlag === undefined) delete process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW;
-    else process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = mockOriginalFlag;
-    if (mockOriginalProfile === undefined) delete process.env.EXPO_PUBLIC_APP_ENV;
-    else process.env.EXPO_PUBLIC_APP_ENV = mockOriginalProfile;
+
+  it('acepta la temperatura con coma o punto y un decimal, dentro de 30,0 a 45,0 °C', () => {
+    expect(parseTemperature('37,5')).toBe(37.5);
+    expect(parseTemperature('37.5')).toBe(37.5);
+    expect(parseTemperature('38')).toBe(38);
+    expect(parseTemperature('37,55')).toBeNull();
+    expect(parseTemperature('29,9')).toBeNull();
+    expect(parseTemperature('fiebre')).toBeNull();
   });
-  it('el uso normal presenta la orientación clínica de síntomas accesible al paciente', async () => {
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
+
+  it('inicio: aviso RNF-08, atribución, contactos e historial vacío', async () => {
     await render(<TriageScreen />);
-    expect(screen.getByText('Orientación y triaje de síntomas')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Comenzar orientación de síntomas' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Abrir marcador: SAMU 131' })).toBeTruthy();
+    avisos();
+    expect(screen.getByRole('button', { name: 'Llamar al SAMU 131' })).toBeTruthy();
+    await press('Ver mis evaluaciones anteriores');
+    expect(
+      await screen.findByText('Aún no hay evaluaciones guardadas en este teléfono.'),
+    ).toBeTruthy();
   });
-  it('en modo demo también permite comenzar directamente la orientación clínica', async () => {
-    mockDemo = true;
+
+  it('todo verde → autocuidado, guarda la evaluación una vez y muestra los avisos en cada paso', async () => {
+    await basics();
+    avisos();
+    await press('Continuar');
+    avisos();
+    await press('Dolor');
+    await press('Continuar');
+    avisos();
+    await press(/^Dolor: Dolor leve/);
+    await act(async () => {
+      await press('Ver qué hacer');
+    });
+    avisos();
+    expect(screen.getByText('Puedes cuidarte en casa')).toBeTruthy();
+    expect(screen.getByText('Verde · autocuidado')).toBeTruthy();
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(1));
+    expect(mockSave.mock.calls[0]![1]).toMatchObject({
+      tsac: true,
+      immunotherapy: 'no',
+      temperature: 36.6,
+      grades: { dolor: 1 },
+    });
+    expect(await screen.findByText('Evaluación guardada en este teléfono.')).toBeTruthy();
+  });
+
+  it('«Recibe tratamiento» viene marcado por el tratamiento activo y se puede corregir', async () => {
     await render(<TriageScreen />);
-    expect(screen.getByText('Orientación y triaje de síntomas')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Comenzar orientación de síntomas' })).toBeTruthy();
+    await press('Comenzar');
+    expect(
+      screen.getByRole('button', { name: /^Sí: ¿Estás recibiendo quimioterapia/ }).props
+        .accessibilityState.selected,
+    ).toBe(true);
+    // Sin tratamiento, la pregunta del malestar desaparece (solo es criterio con TSAC).
+    await press(/^No: ¿Estás recibiendo quimioterapia/);
+    expect(screen.queryByText(/¿Tienes malestar general/)).toBeNull();
   });
-  it('una señal A1 se presenta sin exigir ENA ni completar las preguntas restantes', async () => {
-    mockDemo = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    await beginReview();
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Sí, / })[0]);
-    expect(screen.getByText('Nivel A1 · Ayuda inmediata')).toBeTruthy();
-    expect(screen.getByText(/se conservan las señales conocidas/)).toBeTruthy();
+
+  it('un ámbar → contactar al equipo hoy; dos ámbar → rojo', async () => {
+    await basics();
+    await press('Continuar');
+    await press('Dolor');
+    await press('Vómitos');
+    await press('Continuar');
+    await press(/^Dolor: Dolor moderado/);
+    await press(/^Vómitos: 1 a 2 vómitos/);
+    await act(async () => {
+      await press('Ver qué hacer');
+    });
+    expect(screen.getByText('Contacta a tu equipo tratante hoy')).toBeTruthy();
+    await press('Revisar mis respuestas');
+    await press(/^Vómitos: 3 a 5 vómitos/);
+    await act(async () => {
+      await press('Ver qué hacer');
+    });
+    expect(screen.getByText('Necesitas que te evalúen lo antes posible')).toBeTruthy();
+    // Cada cambio se guarda como una evaluación nueva, encadenada a la anterior.
+    await waitFor(() => expect(mockSave).toHaveBeenCalledTimes(2));
+    expect(mockSave.mock.calls[1]![3]).toBe(mockSave.mock.calls[0]![0]);
   });
-  it.each([
-    ['C', 'Nivel C · Seguimiento domiciliario condicionado'],
-    ['D', 'Nivel D · Información insuficiente'],
-  ] as const)(
-    'al consultar %s lleva al mensaje y permite volver y consultar otra vez sin perder respuestas',
-    async (code, expectedLabel) => {
-      mockDemo = true;
-      process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-      await beginReview();
-      await fireEvent.press(screen.getByRole('button', { name: 'Paciente' }));
-      if (code === 'C') {
-        // Prueba 12 (TalkBack): cada respuesta nombra la pregunta, no solo «Sí», «No» o «No sé».
-        for (const answer of ['Sí', 'No', 'No sé'])
-          expect(
-            screen.getByRole('button', { name: `${answer}, ${questions[0].text}` }),
-          ).toBeTruthy();
-        for (const question of questions) {
-          await fireEvent.press(
-            within(screen.getByLabelText(question.text)).getByRole('button', {
-              name: question.group === 'C' ? /^Sí, / : /^No, /,
-            }),
-          );
-        }
-        await fireEvent.changeText(screen.getByLabelText('Nivel de dolor (escala 0 a 10)'), '0');
-      }
-      await fireEvent.press(screen.getByRole('button', { name: 'Ver orientación' }));
-      expect(screen.getByText(expectedLabel)).toBeTruthy();
-      expect(screen.queryByLabelText(questions[0].text)).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Ver orientación' })).toBeNull();
-      await fireEvent.press(screen.getByRole('button', { name: 'Volver a mis respuestas' }));
-      expect(screen.getByRole('button', { name: 'Paciente', selected: true })).toBeTruthy();
-      if (code === 'C') {
-        expect(screen.getByLabelText('Nivel de dolor (escala 0 a 10)')).toHaveProp('value', '0');
-        expect(
-          within(screen.getByLabelText(questions[0].text)).getByRole('button', {
-            name: /^No, /,
-            selected: true,
-          }),
-        ).toBeTruthy();
-      }
-      await fireEvent.press(screen.getByRole('button', { name: 'Ver orientación' }));
-      expect(screen.getByText(expectedLabel)).toBeTruthy();
-      expect(mockSave).not.toHaveBeenCalled();
-    },
-  );
-  it('al cambiar de cuenta elimina las respuestas de pantalla de la cuenta anterior', async () => {
-    mockDemo = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    const rendered = await beginReview();
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Sí, / })[0]);
-    expect(screen.getByText('Nivel A1 · Ayuda inmediata')).toBeTruthy();
-    mockPatientId = 'patient-b';
-    await rendered.rerender(<TriageScreen />);
-    expect(screen.queryByText('Nivel A1 · Ayuda inmediata')).toBeNull();
+
+  it('dolor en el pecho: aviso de urgencia antes de terminar y botón que marca el 131', async () => {
+    const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await basics();
+    await press('Continuar');
+    await press('Dolor o presión en el pecho');
+    await press('Continuar');
+    await press(/^Dolor o presión en el pecho: Tengo dolor/);
+    expect(screen.getByTestId('ukons-urgencia')).toBeTruthy();
+    await press('Llamar al SAMU 131');
+    expect(open).toHaveBeenCalledWith('tel:131');
+    open.mockRestore();
   });
-  it('un reintento tras error conserva UUID y fecha en vez de crear otra evaluación', async () => {
-    mockDemo = true;
-    mockHasDatabase = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    mockSave.mockRejectedValueOnce(new Error('Fallo sintético')).mockResolvedValueOnce({});
-    await beginReview();
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Sí, / })[0]);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar evaluación' }));
-    await waitFor(() =>
-      expect(
-        screen.getByText('No se pudo guardar esta evaluación. La orientación permanece visible.'),
-      ).toBeTruthy(),
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar evaluación' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Evaluación guardada' })).toBeTruthy(),
-    );
-    expect(mockSave).toHaveBeenCalledTimes(2);
-    expect(mockSave.mock.calls[1][0]).toBe(mockSave.mock.calls[0][0]);
-    expect(mockSave.mock.calls[1][3]).toBe(mockSave.mock.calls[0][3]);
+
+  it('fiebre con quimioterapia (37,5 °C) → rojo y vía de neutropenia, sin otros síntomas', async () => {
+    await basics({ temperature: '37,5' });
+    await press('Continuar');
+    await act(async () => {
+      await press('No tengo ninguno de estos problemas');
+    });
+    expect(screen.getByText('Necesitas que te evalúen lo antes posible')).toBeTruthy();
+    expect(screen.getByText(/pueden ser señal de una infección grave/)).toBeTruthy();
+    expect(screen.getByText('Rojo · Temperatura 37,5 °C')).toBeTruthy();
   });
-  it('permite pedir ayuda sin terminar el recorrido y volver conserva el informante', async () => {
-    mockDemo = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    await beginReview();
-    await fireEvent.press(screen.getByRole('button', { name: 'Paciente' }));
-    expect(screen.getByTestId('triage-fixed-help')).toContainElement(
-      screen.getByRole('button', { name: 'Ver contactos de ayuda' }),
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Ver contactos de ayuda' }));
-    expect(screen.getByRole('button', { name: 'Abrir marcador: SAMU 131' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a mis respuestas' }));
-    expect(screen.getByRole('button', { name: 'Paciente', selected: true })).toBeTruthy();
+
+  it('sin termómetro y con malestar → rojo; sin malestar → pide medir la temperatura', async () => {
+    await basics({ temperature: null, unwell: 'Sí' });
+    await press('Continuar');
+    await act(async () => {
+      await press('No tengo ninguno de estos problemas');
+    });
+    expect(screen.getByText('Necesitas que te evalúen lo antes posible')).toBeTruthy();
+    await press('Hacer otra evaluación');
+    await press(/^No: ¿Tienes malestar general/);
+    await press('Continuar');
+    await act(async () => {
+      await press('No tengo ninguno de estos problemas');
+    });
+    expect(screen.getByText('Puedes cuidarte en casa')).toBeTruthy();
+    expect(screen.getByText(/Mídete la temperatura/)).toBeTruthy();
   });
-  it('el APK universitario abre la orientación de síntomas', async () => {
-    process.env.EXPO_PUBLIC_APP_ENV = 'universidad-demo';
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
+
+  it('no permite continuar sin temperatura válida ni respuestas obligatorias', async () => {
     await render(<TriageScreen />);
-    expect(screen.getByText('Orientación y triaje de síntomas')).toBeTruthy();
-    expect(screen.queryByLabelText(questions[0].text)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Comenzar orientación de síntomas' }));
-    await fireEvent.press(
-      within(screen.getByLabelText(questions[0].text)).getByRole('button', { name: /^Sí, / }),
-    );
-    expect(screen.getByText('Nivel A1 · Ayuda inmediata')).toBeTruthy();
-    expect(screen.getByText('Ayuda inmediata')).toBeTruthy();
-    expect(mockSave).not.toHaveBeenCalled();
+    await press('Comenzar');
+    const next = () => screen.getByRole('button', { name: 'Continuar' }).props.accessibilityState;
+    expect(next().disabled).toBe(true);
+    await fireEvent.changeText(screen.getByLabelText('Temperatura medida ahora (°C)'), '37,55');
+    expect(screen.getByText(/un decimal como máximo/)).toBeTruthy();
+    await fireEvent.changeText(screen.getByLabelText('Temperatura medida ahora (°C)'), '36,8');
+    await press(/^No: ¿Recibes o has recibido inmunoterapia/);
+    expect(next().disabled).toBe(true);
+    await press(/^No: ¿Tienes malestar general/);
+    expect(next().disabled).toBe(false);
   });
-  it.each([
-    ['A2', 'Nivel A2 · Valoración profesional urgente'],
-    ['B', 'Nivel B · Contacto prioritario con tu equipo'],
-  ] as const)(
-    'el usuario puede recorrer un caso %s y ver su mensaje',
-    async (code, expectedLabel) => {
-      mockDemo = true;
-      process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-      await beginReview();
-      await fireEvent.press(screen.getByRole('button', { name: 'Paciente' }));
-      if (code === 'A2') {
-        const question = questions.find((q) => q.group === 'A2')!;
-        await fireEvent.press(
-          within(screen.getByLabelText(question.text)).getByRole('button', { name: /^Sí, / }),
-        );
-      } else {
-        for (const question of questions) {
-          await fireEvent.press(
-            within(screen.getByLabelText(question.text)).getByRole('button', {
-              name: question.id === 'B-SYMPTOMS' || question.group === 'C' ? /^Sí, / : /^No, /,
-            }),
-          );
-        }
-        await fireEvent.changeText(screen.getByLabelText('Nivel de dolor (escala 0 a 10)'), '2');
-        await fireEvent.press(screen.getByRole('button', { name: 'Ver orientación' }));
-      }
-      expect(screen.getByText(expectedLabel)).toBeTruthy();
-      expect(screen.queryByLabelText(questions[0].text)).toBeNull();
-    },
-  );
-  it('una nueva evaluación guardada empieza sin respuestas ni resultados anteriores y no reescribe el historial', async () => {
-    mockDemo = true;
-    mockHasDatabase = true;
-    mockSave.mockResolvedValue({});
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    await beginReview();
-    await fireEvent.press(screen.getAllByRole('button', { name: /^Sí, / })[0]);
-    await fireEvent.press(screen.getByRole('button', { name: 'Guardar evaluación' }));
+
+  it('diarrea de grado 2 pregunta por el antidiarreico y sube a rojo si sigue', async () => {
+    await basics();
+    await press('Continuar');
+    await press('Diarrea');
+    await press('Continuar');
+    await press(/^Diarrea: 4 a 6 deposiciones/);
+    expect(
+      screen.getByRole('button', { name: 'Ver qué hacer' }).props.accessibilityState.disabled,
+    ).toBe(true);
+    await press(/^Sí, sigue: ¿La diarrea sigue/);
+    await act(async () => {
+      await press('Ver qué hacer');
+    });
+    expect(screen.getByText('Necesitas que te evalúen lo antes posible')).toBeTruthy();
+    expect(screen.getByText(/sube a rojo porque sigue tras el antidiarreico/)).toBeTruthy();
+  });
+
+  it('inmunoterapia «No sé»: el cansancio de grado 2 sube a rojo', async () => {
+    await basics({ immunotherapy: 'No sé' });
+    await press('Continuar');
+    await press('Cansancio');
+    await press('Continuar');
+    await press(/^Cansancio: Cansancio que no mejora al descansar; camino/);
+    await act(async () => {
+      await press('Ver qué hacer');
+    });
+    expect(screen.getByText(/sube a rojo por la inmunoterapia/)).toBeTruthy();
+  });
+
+  it('propone la temperatura registrada hace menos de 1 hora y muestra los últimos signos como contexto', async () => {
+    mockLatestVital = {
+      fecha_registro: new Date(Date.now() - 20 * 60000).toISOString(),
+      temperatura: 37.8,
+      saturacion_o2: 95,
+      pulso: 98,
+      presion_sistolica: 110,
+      presion_diastolica: 70,
+    };
+    await render(<TriageScreen />);
+    await press('Comenzar');
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Evaluación guardada' })).toBeTruthy(),
+      expect(screen.getByLabelText('Temperatura medida ahora (°C)').props.value).toBe('37,8'),
     );
-    expect(mockSave.mock.calls[0][2]).toBe('synthetic');
-    await fireEvent.press(screen.getByRole('button', { name: 'Empezar otra evaluación' }));
-    expect(screen.getByText('Orientación y triaje de síntomas')).toBeTruthy();
-    expect(screen.queryByText('Nivel A1 · Ayuda inmediata')).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Comenzar orientación de síntomas' }));
-    expect(screen.getByLabelText('Nivel de dolor (escala 0 a 10)')).toHaveProp('value', '');
-    expect(screen.getByRole('button', { name: 'Paciente', selected: false })).toBeTruthy();
-    expect(mockSave).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(/Usamos tu temperatura registrada/)).toBeTruthy();
+    await press(/^No: ¿Recibes o has recibido inmunoterapia/);
+    await press(/^No: ¿Tienes malestar general/);
+    await press('Continuar');
+    await act(async () => {
+      await press('No tengo ninguno de estos problemas');
+    });
+    expect(
+      screen.getByText(/saturación 95 %, pulso 98 por minuto, presión 110\/70 mmHg/),
+    ).toBeTruthy();
+    expect(screen.getByText(/no cambian este resultado/)).toBeTruthy();
   });
-  it('el historial vacío tiene una confirmación visible', async () => {
-    mockDemo = true;
-    mockHasDatabase = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    await beginReview();
-    await fireEvent.press(
-      screen.getByRole('button', { name: 'Consultar historial de orientaciones' }),
-    );
-    await waitFor(() =>
-      expect(
-        screen.getByText('Aún no hay evaluaciones guardadas en este dispositivo.'),
-      ).toBeTruthy(),
-    );
-    expect(mockHistory).toHaveBeenCalledWith('synthetic');
-  });
-  it('un caso sin guardar conserva sus respuestas hasta confirmar el descarte', async () => {
-    mockDemo = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    try {
-      await beginReview();
-      await fireEvent.press(screen.getAllByRole('button', { name: /^Sí, / })[0]);
-      await fireEvent.press(screen.getByRole('button', { name: 'Empezar otra evaluación' }));
-      expect(screen.getByText('Nivel A1 · Ayuda inmediata')).toBeTruthy();
-      const buttons = alert.mock.calls[0][2]!;
-      expect(buttons.find((button) => button.style === 'cancel')).toBeTruthy();
-      await act(async () =>
-        buttons.find((button) => button.text === 'Empezar sin guardar')?.onPress?.(),
-      );
-      expect(screen.getByText('Orientación y triaje de síntomas')).toBeTruthy();
-      expect(screen.queryByText('Nivel A1 · Ayuda inmediata')).toBeNull();
-      expect(mockSave).not.toHaveBeenCalled();
-    } finally {
-      alert.mockRestore();
-    }
-  });
-  it('confirmar un descarte antiguo no elimina un caso de otra cuenta', async () => {
-    mockDemo = true;
-    process.env.EXPO_PUBLIC_P07_SYNTHETIC_REVIEW = 'true';
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
-    try {
-      const rendered = await beginReview();
-      await fireEvent.press(screen.getAllByRole('button', { name: /^Sí, / })[0]);
-      await fireEvent.press(screen.getByRole('button', { name: 'Empezar otra evaluación' }));
-      const discard = alert.mock.calls[0][2]!.find(
-        (button) => button.text === 'Empezar sin guardar',
-      )!.onPress!;
-      mockPatientId = 'patient-b';
-      await rendered.rerender(<TriageScreen />);
-      await fireEvent.press(
-        screen.getByRole('button', { name: 'Comenzar orientación de síntomas' }),
-      );
-      await fireEvent.press(screen.getByRole('button', { name: 'Paciente' }));
-      await act(async () => discard());
-      expect(screen.getByRole('button', { name: 'Paciente', selected: true })).toBeTruthy();
-      expect(screen.queryByText('Nivel A1 · Ayuda inmediata')).toBeNull();
-    } finally {
-      alert.mockRestore();
-    }
+
+  it('no propone una temperatura registrada hace más de 1 hora', async () => {
+    mockLatestVital = {
+      fecha_registro: new Date(Date.now() - 2 * 3600000).toISOString(),
+      temperatura: 37.8,
+    };
+    await render(<TriageScreen />);
+    await press('Comenzar');
+    await act(async () => undefined);
+    expect(screen.getByLabelText('Temperatura medida ahora (°C)').props.value).toBe('');
   });
 });

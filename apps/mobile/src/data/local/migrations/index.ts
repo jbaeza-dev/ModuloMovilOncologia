@@ -1,6 +1,7 @@
 import { MEDICATION_CONFIRMATIONS_SQL } from './020_confirmacion_medicamentos';
 import { prepareLegacyPainFork, migratePain18 } from './018_dolor_ena_compatible';
 import { ORIENTATION_SQL } from './019_orientacion_domiciliaria';
+import { TRIAGE_UKONS_SQL } from './021_triage_ukons';
 import { migration17 } from './017_restaurar_horario_documentado';
 import { POWERSYNC_SQL, POWERSYNC_VERSION } from './011_powersync';
 import { AGENDA_COMPARTIDA_SQL, AGENDA_COMPARTIDA_VERSION } from './013_agenda_compartida';
@@ -69,6 +70,7 @@ export const migrations: readonly Migration[] = [
   { version: 18, run: migratePain18 },
   { version: 19, sql: ORIENTATION_SQL },
   { version: 20, sql: MEDICATION_CONFIRMATIONS_SQL },
+  { version: 21, sql: TRIAGE_UKONS_SQL },
 ];
 
 export async function migrateDatabase(

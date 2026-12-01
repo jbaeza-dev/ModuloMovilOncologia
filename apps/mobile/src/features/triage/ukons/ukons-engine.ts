@@ -108,7 +108,14 @@ export function evaluateUkons(input: UkonsInput): UkonsResult {
       color = 'R';
       note = note ?? 'antidiarrheal';
     }
-    findings.push({ problem: id, grade, color, urgent: problem.urgent.includes(grade), note });
+    // Sin claves undefined: la fotografía guardada se serializa de forma canónica.
+    findings.push({
+      problem: id,
+      grade,
+      color,
+      urgent: problem.urgent.includes(grade),
+      ...(note ? { note } : {}),
+    });
   }
   const fever = input.tsac
     ? feverWithTsac(input.temperature, input.unwell)
