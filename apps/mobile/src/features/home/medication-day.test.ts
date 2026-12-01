@@ -249,7 +249,10 @@ describe('Persistencia y trazabilidad de confirmación', () => {
       registrado_en: now,
       estado: 'taken',
     });
-    await migrateDatabase(db);
+    await migrateDatabase(
+      db,
+      migrations.filter((v) => v.version <= 20),
+    );
     expect(await db.first('PRAGMA user_version')).toEqual({ user_version: 20 });
     expect(
       await db.first('SELECT id,fecha_hora,avisos_confirmados_json FROM qc_medication_intake_log'),
