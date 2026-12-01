@@ -125,6 +125,8 @@ export function useAgendaRuntime({
         runtime?.dispose();
         return;
       }
+      // Un push de un horario creado en otro teléfono actualiza la agenda antes de validarse.
+      runtime?.coordinator.setAgendaRefresher(sharedAgenda ? () => sharedAgenda.refresh() : null);
       const previous = agendaRuntime.current;
       agendaRuntime.current = runtime;
       if (previous !== runtime) previous?.dispose();
@@ -137,7 +139,7 @@ export function useAgendaRuntime({
     });
     agendaPreparation.current = preparation;
     return preparation.promise;
-  }, [identitySession, clinicalStore, manager, devices, releaseRuntime]);
+  }, [identitySession, clinicalStore, manager, devices, releaseRuntime, sharedAgenda]);
 
   useEffect(() => {
     let active = true;

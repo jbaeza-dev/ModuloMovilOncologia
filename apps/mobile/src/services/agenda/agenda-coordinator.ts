@@ -112,6 +112,7 @@ export class AgendaCoordinator {
   private lastRearmedAt: string | null = null;
   private inactive = false;
   private serial: Promise<unknown> = Promise.resolve();
+  private agendaRefresher: (() => Promise<unknown>) | null = null;
   readonly repository: ReturnType<typeof agendaRepository>;
   private readonly keys: string[];
   constructor(
@@ -129,6 +130,10 @@ export class AgendaCoordinator {
     };
     this.keys = [binding.owner, binding.environment, binding.sessionId];
     this.repository = agendaRepository(db, binding, assertContext, now);
+  }
+  /** Con la app abierta, permite pedir la agenda al servidor al recibir un horario desconocido. */
+  setAgendaRefresher(refresher: (() => Promise<unknown>) | null) {
+    this.agendaRefresher = refresher;
   }
   private exclusive<T>(action: () => Promise<T>): Promise<T> {
     const next = this.serial.then(action);
@@ -356,14 +361,38 @@ export class AgendaCoordinator {
       (allowExpired || Date.parse(this.now()) < Date.parse(payload.vence_en))
     );
   }
+  /**
+   * Push de un horario creado o cambiado en otro teléfono que esta copia local aún no tiene: no hay
+   * alarma de respaldo para él, así que se presenta con el texto genérico mientras no venza.
+   * Se descarta si la copia local es igual o más nueva, si es de otra sesión o si aquí se borró.
+   */
+  private async unknownLocally(payload: GatewayPayloadNotificacion) {
+    this.assertContext();
+    if (payload.sesion_id !== this.binding.sessionId) return false;
+    const rule = (await this.repository.read()).rules.find((v) => v.id === payload.recordatorio_id);
+    if (rule && rule.version >= payload.version_recordatorio) return false;
+    const intents = await this.repository.intents();
+    if (intents.some((v) => v.id === payload.recordatorio_id && v.kind === 'delete')) return false;
+    return Date.parse(this.now()) < Date.parse(payload.vence_en);
+  }
   processPush(payload: unknown) {
     return this.exclusive(async () => {
-      if (!notificationPayload(payload) || !(await this.valid(payload)))
-        return 'discarded' as const;
+      if (!notificationPayload(payload)) return 'discarded' as const;
+      let known = await this.valid(payload);
+      if (!known && this.agendaRefresher && (await this.unknownLocally(payload))) {
+        try {
+          await this.agendaRefresher();
+        } catch {
+          // Sin red se presenta igual con el texto genérico.
+        }
+        known = await this.valid(payload);
+      }
+      const unknown = !known && (await this.unknownLocally(payload));
+      if (!known && !unknown) return 'discarded' as const;
       const at = this.now();
       if (Date.parse(at) < Date.parse(payload.programado_en)) return 'discarded' as const;
       // Late pushes do not cancel the backup or present another notification.
-      if (Date.parse(at) >= Date.parse(payload.respaldo_en)) {
+      if (known && Date.parse(at) >= Date.parse(payload.respaldo_en)) {
         await this.db.transaction((tx) => this.observation(tx, payload, 'push_procesado', at));
         return 'late' as const;
       }
@@ -414,8 +443,10 @@ export class AgendaCoordinator {
       if (!job) return 'duplicate' as const;
       try {
         if (
-          !(await this.valid(payload)) ||
-          Date.parse(this.now()) >= Date.parse(payload.respaldo_en)
+          known
+            ? !(await this.valid(payload)) ||
+              Date.parse(this.now()) >= Date.parse(payload.respaldo_en)
+            : !(await this.unknownLocally(payload))
         )
           throw new Error('Contexto o ventana cambió.');
         this.assertContext();

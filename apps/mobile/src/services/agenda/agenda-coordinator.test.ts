@@ -238,6 +238,82 @@ describe('Push y respaldo local de agenda (lógica; aceptación Android aparte)'
     expect(await s.coordinator.processPush(s.payload)).toBe('discarded');
     expect(s.native.presentations).toBe(0);
   });
+  // Prueba S04 con dos teléfonos: el Redmi no conocía el horario creado en el otro teléfono y
+  // descartó el push; tampoco tenía respaldo local, así que no avisó.
+  describe('push de un horario que este teléfono aún no conoce', () => {
+    const other: GatewayRecordatorio = {
+      ...rule,
+      id: '9f0c7a52-5d43-4e8e-9a51-0b6f1c2d3e4f',
+      tipo: 'medicacion',
+      titulo: 'Creado en otro teléfono',
+    };
+    const pushFor = (r: GatewayRecordatorio, sessionId = binding.sessionId) => {
+      const o = reminderOccurrence(r, '2026-10-29', '08:00')!;
+      return {
+        tipo: 'recordatorio',
+        sesion_id: sessionId,
+        recordatorio_id: r.id,
+        version_recordatorio: r.version,
+        ocurrencia_id: o.ocurrencia_id,
+        programado_en: o.programado_en,
+        respaldo_en: o.respaldo_en,
+        vence_en: o.vence_en,
+      } satisfies GatewayPayloadNotificacion;
+    };
+    it('en segundo plano lo presenta con el texto genérico, una sola vez y aunque pasen los 2 min', async () => {
+      const s = await setup();
+      await s.coordinator.reconcile();
+      s.setNow('2026-10-29T11:05:00Z');
+      expect(await s.coordinator.processPush(pushFor(other))).toBe('presented');
+      const shown = [...s.native.pending.values()].find((v) => v.at === null)!;
+      expect(shown.kind).toBeUndefined();
+      expect(JSON.stringify(shown.data)).not.toContain('Creado en otro teléfono');
+      expect(await s.coordinator.processPush(pushFor(other))).toBe('duplicate');
+      expect(s.native.presentations).toBe(1);
+    });
+    it('con la app abierta actualiza la agenda y lo presenta como un horario conocido', async () => {
+      const s = await setup();
+      await s.coordinator.reconcile();
+      let refreshed = 0;
+      s.coordinator.setAgendaRefresher(async () => {
+        refreshed++;
+        await s.coordinator.repository.snapshot({ ...s.snapshot(2), recordatorios: [rule, other] });
+      });
+      s.setNow('2026-10-29T11:00:10Z');
+      expect(await s.coordinator.processPush(pushFor(other))).toBe('presented');
+      expect(refreshed).toBe(1);
+      const shown = [...s.native.pending.values()].find((v) => v.at === null)!;
+      expect(shown.kind).toBe('medicacion');
+      // La ocurrencia ya presentada no recibe además una alarma de respaldo al conciliar.
+      await s.coordinator.reconcile();
+      const backup = 'qc06:' + binding.sessionId + ':' + pushFor(other).ocurrencia_id + ':backup';
+      expect(s.native.alarms.has(backup)).toBe(false);
+      // Un horario conocido no vuelve a pedir la agenda.
+      expect(await s.coordinator.processPush(s.payload)).toBe('presented');
+      expect(refreshed).toBe(1);
+    });
+    it('si la actualización falla sin red, lo presenta igual con el texto genérico', async () => {
+      const s = await setup();
+      s.coordinator.setAgendaRefresher(async () => {
+        throw new Error('sin red');
+      });
+      s.setNow('2026-10-29T11:00:10Z');
+      expect(await s.coordinator.processPush(pushFor(other))).toBe('presented');
+      expect([...s.native.pending.values()].find((v) => v.at === null)!.kind).toBeUndefined();
+    });
+    it('descarta otra sesión, un push vencido, uno más viejo que la copia local y uno borrado aquí', async () => {
+      const s = await setup([{ ...rule, version: 2 }]);
+      s.setNow('2026-10-29T11:00:10Z');
+      expect(await s.coordinator.processPush(pushFor(other, randomUUID()))).toBe('discarded');
+      expect(await s.coordinator.processPush(pushFor(rule))).toBe('discarded');
+      await s.coordinator.repository.intent(other.id, 'delete', { version: 1 });
+      expect(await s.coordinator.processPush(pushFor(other))).toBe('discarded');
+      const t = await setup();
+      t.setNow('2026-10-29T11:10:00Z');
+      expect(await t.coordinator.processPush(pushFor(other))).toBe('discarded');
+      expect(s.native.presentations + t.native.presentations).toBe(0);
+    });
+  });
   it('suprime todos los signos del día al SAVE incluso sin ACK y conserva medicación', async () => {
     const medication = { ...rule, id: randomUUID(), tipo: 'medicacion' as const };
     const s = await setup([rule, medication]);

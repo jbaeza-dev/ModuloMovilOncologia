@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Linking, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import {
+  AppState,
+  Linking,
+  Pressable,
+  RefreshControl,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import type { GatewayRecordatorio } from '@quimiocare/contracts';
 import { normalizedReminder } from '@quimiocare/contracts/agenda';
@@ -14,6 +23,8 @@ import { useAppTheme } from '../../providers/ThemeProvider';
 import { ReliableNoticesCard } from './ReliableNoticesCard';
 const kinds = { signos: 'Signos vitales', epro: 'Cuestionario diario', medicacion: 'Medicación' };
 const days = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+// Con la lista abierta se consulta la agenda cada 30 s para ver los cambios de otros teléfonos.
+export const AGENDA_LIST_REFRESH_MS = 30000;
 export function SharedAgendaScreen() {
   const {
       sharedAgenda: agenda,
@@ -35,7 +46,8 @@ export function SharedAgendaScreen() {
     [deviceBlocked, setDeviceBlocked] = useState(false),
     [lastSync, setLastSync] = useState<string | null>(null),
     [error, setError] = useState<string | null>(null),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [refreshing, setRefreshing] = useState(false);
   const loadVersion = useRef(0),
     currentAgenda = useRef(agenda),
     mounted = useRef(true);
@@ -110,24 +122,60 @@ export function SharedAgendaScreen() {
       };
     }, [load, reconcileReminders]),
   );
+  // Una sola actualización a la vez: consulta el servidor, reprograma y vuelve a leer la copia local.
+  const syncing = useRef<Promise<void> | null>(null);
+  const syncNow = useCallback(
+    () =>
+      (syncing.current ??= reconcileReminders()
+        .catch(() => undefined)
+        .then(() => load())
+        .catch(() => undefined)
+        .finally(() => {
+          syncing.current = null;
+        })),
+    [load, reconcileReminders],
+  );
   // Al volver de los Ajustes de Android se revisa otra vez el permiso y se reprograman los avisos.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
-      if (state !== 'active') return;
-      void reconcileReminders()
-        .catch(() => undefined)
-        .then(() => load())
-        .catch(() => undefined);
+      if (state === 'active') void syncNow();
     });
     return () => subscription.remove();
-  }, [load, reconcileReminders]);
+  }, [syncNow]);
+  // Mientras la lista está a la vista, los cambios hechos en otro teléfono aparecen sin salir.
+  useFocusEffect(
+    useCallback(() => {
+      const timer = setInterval(() => {
+        if (AppState.currentState === 'active') void syncNow();
+      }, AGENDA_LIST_REFRESH_MS);
+      return () => clearInterval(timer);
+    }, [syncNow]),
+  );
+  const pullToRefresh = useCallback(() => {
+    setRefreshing(true);
+    void syncNow().finally(() => {
+      if (mounted.current) setRefreshing(false);
+    });
+  }, [syncNow]);
   const change = (r: GatewayRecordatorio) =>
     act(async () => {
       await agenda?.save(r.id, { ...normalizedReminder(r), activo: !r.activo }, r.version);
       await reconcileReminders();
     });
   return (
-    <Screen mascotPose="recordatorio" title="Mis recordatorios">
+    <Screen
+      mascotPose="recordatorio"
+      title="Mis recordatorios"
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={pullToRefresh}
+          colors={[theme.colors.primary]}
+          tintColor={theme.colors.primary}
+          accessibilityLabel="Actualizar recordatorios"
+        />
+      }
+    >
       {Boolean(error) && (
         <Text accessibilityRole="alert" style={{ color: theme.colors.error }}>
           {error}

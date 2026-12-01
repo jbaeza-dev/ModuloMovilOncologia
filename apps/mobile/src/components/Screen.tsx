@@ -1,7 +1,7 @@
 import { AppIcon as Feather } from './AppIcon';
 import { router } from 'expo-router';
 import { useNavigationState } from 'expo-router/react-navigation';
-import { useContext, type ReactNode, type RefObject } from 'react';
+import { useContext, type ReactElement, type ReactNode, type RefObject } from 'react';
 import {
   Image,
   KeyboardAvoidingView,
@@ -9,6 +9,7 @@ import {
   type NativeSyntheticEvent,
   Platform,
   Pressable,
+  type RefreshControlProps,
   ScrollView,
   StyleSheet,
   Text,
@@ -42,6 +43,8 @@ type Props = {
   fixedHeader?: ReactNode;
   onScroll?: (event: NativeSyntheticEvent<NativeScrollEvent>) => void;
   scrollEventThrottle?: number;
+  /** Deslizar hacia abajo para actualizar (solo con scroll). */
+  refreshControl?: ReactElement<RefreshControlProps>;
 };
 
 export function Screen({
@@ -57,6 +60,7 @@ export function Screen({
   fixedHeader,
   onScroll,
   scrollEventThrottle,
+  refreshControl,
 }: Props) {
   const { theme: appTheme } = useAppTheme();
   const bottomInsetHandled = useContext(ScreenBottomInsetHandledContext);
@@ -173,6 +177,7 @@ export function Screen({
             ref={scrollRef}
             onScroll={onScroll}
             scrollEventThrottle={scrollEventThrottle}
+            refreshControl={refreshControl}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={styles.content}
           >
