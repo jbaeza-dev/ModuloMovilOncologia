@@ -15,7 +15,7 @@ Esto no repara el bloqueo de red de Parra ni garantiza disponibilidad de GitHub.
 
 ## Recorrido y límites
 
-1. `refresh-jwks.yml` solicita una ejecución cada seis horas en `main`.
+1. `refresh-jwks.yml` solicita una ejecución cada dos horas, en el minuto 37, en `main`.
 2. El job alojado consulta exclusivamente el endpoint oficial derivado de
    `QC_AUTH_ISSUER`, con TLS verificado, sin redirecciones y con timeout de 10 s.
 3. Comprueba claves públicas asimétricas, algoritmo, identificadores y tamaño.
@@ -54,9 +54,20 @@ de systemd; nuevas verificaciones ya fallan al vencer la copia. Los comandos tie
 límites de tiempo y sus fallos se reportan. Un fallo de systemd o del host debe
 tratarse como incidente, no como cierre probado.
 
-La ejecución cada seis horas (4 veces al día) consume aproximadamente 120 minutos
-al mes del runner alojado en el repositorio privado, permaneciendo holgadamente
-dentro de la cuota gratuita mensual de GitHub Actions (2.000 min). El runner de
+Hasta el 30-11-2026 la ejecución era cada seis horas en el minuto 15. Ese día
+GitHub omitió o atrasó varias programaciones seguidas (entre el 28 y el 30-11 solo
+corrieron dos de cuatro al día, con 1 a 2 h de retraso) y la copia venció: Parra
+estuvo 4 h 48 min sin aceptar sesiones hasta una renovación manual. Por eso ahora
+se ejecuta cada dos horas en un minuto poco usado: con una vigencia de 12 h hay
+seis intentos antes del vencimiento. Cada ejecución sin cambios de claves no
+reinicia servicios. En un repositorio privado, el job alojado cuesta un minuto
+por ejecución (GitHub redondea hacia arriba): unos 360 minutos al mes, dentro de
+la cuota gratuita (2.000 min) junto con el CI. El job de Parra no consume cuota.
+
+GitHub desactiva las programaciones de un repositorio público tras 60 días sin
+actividad y avisa por correo cuando una ejecución programada falla. Una omisión
+no genera aviso: si Parra rechaza sesiones, revisar primero en Actions la hora
+de la última renovación correcta. El runner de
 Parra debe estar disponible: un despliegue largo puede retrasar el job de renovación.
 El timer es independiente de la descarga de imágenes y no espera el bloqueo global de despliegue.
 

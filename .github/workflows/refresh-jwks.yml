@@ -1,7 +1,9 @@
 name: Renew university public signing keys
 on:
   schedule:
-    - cron: '15 */6 * * *'
+    # Cada dos horas en un minuto poco usado: GitHub retrasa u omite ejecuciones programadas
+    # y la copia vence a las 12 h, así que se necesitan varios intentos dentro de esa ventana.
+    - cron: '37 */2 * * *'
   workflow_dispatch:
 permissions:
   contents: read
