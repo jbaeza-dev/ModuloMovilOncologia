@@ -16,7 +16,7 @@ const rule: GatewayRecordatorio = {
   creado_en: '2026-10-01T00:00:00Z',
   actualizado_en: '2026-10-01T00:00:00Z',
   canal: 'push_con_respaldo_local',
-  respaldo_segundos: 120,
+  respaldo_segundos: 30,
 };
 const now = '2026-10-29T10:59:00Z',
   occurrence = rule.id + ':1:2026-10-29:0800',

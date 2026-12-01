@@ -90,7 +90,7 @@ export function reminderView(row: ReminderRow): GatewayRecordatorio {
     creado_en: row.created_at.toISOString(),
     actualizado_en: row.updated_at.toISOString(),
     canal: 'push_con_respaldo_local',
-    respaldo_segundos: 120,
+    respaldo_segundos: AGENDA_POLICY.respaldo_segundos,
   };
 }
 async function revision(client: PoolClient, rule: GatewayRecordatorio, owner: string) {
@@ -419,7 +419,7 @@ export function agendaStore(db: Database, maximum = 100, now: () => Date = () =>
               creado_en: at,
               actualizado_en: at,
               canal: 'push_con_respaldo_local',
-              respaldo_segundos: 120,
+              respaldo_segundos: AGENDA_POLICY.respaldo_segundos,
             };
             if (!reminderOccurrence(rule, occurrence.date, occurrence.time)) throw invalid();
             await client.query(

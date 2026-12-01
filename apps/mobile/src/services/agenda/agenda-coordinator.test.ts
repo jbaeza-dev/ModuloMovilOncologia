@@ -41,7 +41,7 @@ const rule: GatewayRecordatorio = {
   creado_en: '2026-10-01T00:00:00Z',
   actualizado_en: '2026-10-01T00:00:00Z',
   canal: 'push_con_respaldo_local',
-  respaldo_segundos: 120,
+  respaldo_segundos: 30,
 };
 class Native implements AgendaNotifications {
   alarms = new Set<string>();
@@ -171,7 +171,7 @@ describe('Push y respaldo local de agenda (lógica; aceptación Android aparte)'
     expect(s.native.pending.size).toBe(14);
     expect(s.native.alarms.size).toBe(0);
   });
-  it('programa solo las 64 más próximas, nominal+120s, y conserva cobertura real', async () => {
+  it('programa solo las 64 más próximas, nominal+30s, y conserva cobertura real', async () => {
     const dense = {
       ...rule,
       horas: ['08:00', '09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00'],
@@ -182,7 +182,7 @@ describe('Push y respaldo local de agenda (lógica; aceptación Android aparte)'
     expect(result.truncated).toBe(48);
     expect(s.native.pending.size).toBe(64);
     const first = [...s.native.pending.values()][0]!;
-    expect(first.at).toBe('2026-10-29T11:02:00.000Z');
+    expect(first.at).toBe('2026-10-29T11:00:30.000Z');
     expect((await s.coordinator.coverage())?.until).toBe(result.until);
     await s.coordinator.reconcile();
     expect(s.native.pending.size).toBe(64);

@@ -1,9 +1,11 @@
 import type { GatewayConfiguracionRecordatorio, GatewayRecordatorio } from './own-gateway.js';
+/** Enmienda del 01-12-2026: respaldo local 30 s después de la hora (el contrato original fija 120). */
+export const BACKUP_SECONDS = 30 as const;
 
 export const AGENDA_TIMEZONE = 'America/Santiago' as const;
 export const AGENDA_POLICY = {
   canal: 'push_con_respaldo_local',
-  respaldo_segundos: 120,
+  respaldo_segundos: BACKUP_SECONDS,
   ventana_tardia_segundos: 600,
   horizonte_local_dias: 14,
   maximo_avisos_locales: 64,
@@ -157,7 +159,7 @@ export function reminderOccurrence(
     fecha_local: date,
     hora_local: time,
     programado_en: nominal,
-    respaldo_en: new Date(at + 120000).toISOString(),
+    respaldo_en: new Date(at + BACKUP_SECONDS * 1000).toISOString(),
     vence_en: new Date(at + 600000).toISOString(),
   };
 }

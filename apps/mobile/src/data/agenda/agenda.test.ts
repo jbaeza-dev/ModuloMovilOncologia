@@ -26,7 +26,7 @@ const rule: GatewayRecordatorio = {
   creado_en: at,
   actualizado_en: at,
   canal: 'push_con_respaldo_local',
-  respaldo_segundos: 120,
+  respaldo_segundos: 30,
 };
 const snapshot = (version = 1, start = '2026-10-29', end = start): GatewayAgenda => ({
   version_agenda: version,

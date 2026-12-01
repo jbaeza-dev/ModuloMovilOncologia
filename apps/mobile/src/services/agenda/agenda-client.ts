@@ -26,7 +26,7 @@ function reminder(v: unknown): GatewayRecordatorio {
     !stamp(v.creado_en) ||
     !stamp(v.actualizado_en) ||
     v.canal !== 'push_con_respaldo_local' ||
-    v.respaldo_segundos !== 120 ||
+    v.respaldo_segundos !== AGENDA_POLICY.respaldo_segundos ||
     !validConfiguration(v)
   )
     throw new SessionFailure('invalid');

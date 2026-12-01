@@ -8,7 +8,7 @@ const data: GatewayPayloadNotificacion = {
   version_recordatorio: 1,
   ocurrencia_id: '22222222-2222-4222-8222-222222222222:1:2026-10-29:0800',
   programado_en: new Date().toISOString(),
-  respaldo_en: new Date(Date.now() + 120000).toISOString(),
+  respaldo_en: new Date(Date.now() + 30000).toISOString(),
   vence_en: new Date(Date.now() + 600000).toISOString(),
 };
 const token = 'ExpoPushToken[synthetic]';

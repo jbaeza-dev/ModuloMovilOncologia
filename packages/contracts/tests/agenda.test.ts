@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { GatewayRecordatorio } from '../src/generated-gateway.js';
+import type { GatewayRecordatorio } from '../src/own-gateway.js';
 import {
   agendaDate,
   agendaInstant,
@@ -24,7 +24,7 @@ const rule: GatewayRecordatorio = {
   creado_en: '2026-01-01T00:00:00Z',
   actualizado_en: '2026-01-01T00:00:00Z',
   canal: 'push_con_respaldo_local',
-  respaldo_segundos: 120,
+  respaldo_segundos: 30,
 };
 
 describe('Agenda civil compartida por servidor y Android', () => {
@@ -42,7 +42,7 @@ describe('Agenda civil compartida por servidor y Android', () => {
   it('conserva la identidad civil solicitada durante el salto DST', () => {
     const occurrence = reminderOccurrence({ ...rule, horas: ['00:30'] }, '2026-09-06', '00:30')!;
     expect(occurrence.ocurrencia_id).toBe(`${rule.id}:1:2026-09-06:0030`);
-    expect(occurrence.respaldo_en).toBe('2026-09-06T04:02:00.000Z');
+    expect(occurrence.respaldo_en).toBe('2026-09-06T04:00:30.000Z');
     expect(parseOccurrenceId(occurrence.ocurrencia_id)).toEqual({
       id: rule.id,
       version: 1,
@@ -90,7 +90,10 @@ describe('Agenda civil compartida por servidor y Android', () => {
     expect(list.total).toBe(112);
     expect(list.occurrences).toHaveLength(64);
     expect(list.truncated).toBe(48);
-    const late = upcomingAgendaOccurrences([rule], '2026-10-29T11:01:00Z');
-    expect(late.occurrences[0]?.respaldo_en).toBe('2026-10-29T11:02:00.000Z');
+    // Enmienda del 01-12-2026: respaldo 30 s después de la hora nominal.
+    const late = upcomingAgendaOccurrences([rule], '2026-10-29T11:00:15Z');
+    expect(late.occurrences[0]?.respaldo_en).toBe('2026-10-29T11:00:30.000Z');
+    const missed = upcomingAgendaOccurrences([rule], '2026-10-29T11:00:31Z');
+    expect(missed.occurrences[0]?.fecha_local).toBe('2026-10-30');
   });
 });

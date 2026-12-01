@@ -151,6 +151,27 @@ describe('Fidelidad Contractual y Especificaciones de Ejecución', () => {
     ).not.toMatch(/misma instalación y el mismo token/);
     expect(gatewaySource.info.version).toBe('1.0.0-objetivo-2026-10-23');
   });
+  it('la enmienda del 01-12-2026 fija el respaldo local en 30 s sin tocar la copia original', () => {
+    const doc = getGatewayExecutionDoc() as unknown as {
+      components: { schemas: Record<string, { properties: Record<string, unknown> }> };
+      'x-enmiendas'?: { fecha: string }[];
+    };
+    const schemas = doc.components.schemas;
+    expect(schemas.Recordatorio!.properties.respaldo_segundos).toEqual({ const: 30 });
+    expect(
+      (schemas.Agenda!.properties.politica as { properties: Record<string, unknown> }).properties
+        .respaldo_segundos,
+    ).toEqual({ const: 30 });
+    expect(doc['x-enmiendas']).toEqual(
+      expect.arrayContaining([expect.objectContaining({ fecha: '2026-12-01' })]),
+    );
+    const source = gatewaySource as unknown as {
+      components: { schemas: Record<string, { properties: Record<string, unknown> }> };
+    };
+    expect(source.components.schemas.Recordatorio!.properties.respaldo_segundos).toEqual({
+      const: 120,
+    });
+  });
   it('el documento de ejecución de gateway preserva sus 13 operaciones contractuales', () => {
     const doc = getGatewayExecutionDoc();
 

@@ -1,5 +1,6 @@
 import type { GatewayPayloadNotificacion, GatewayAcuse } from '@quimiocare/contracts';
 import {
+  AGENDA_POLICY,
   upcomingAgendaOccurrences,
   parseOccurrenceId,
   reminderOccurrence,
@@ -93,7 +94,7 @@ export function notificationPayload(value: unknown): value is GatewayPayloadNoti
     parsed.id === value.recordatorio_id &&
     parsed.version === value.version_recordatorio &&
     Date.parse(value.respaldo_en as string) - Date.parse(value.programado_en as string) ===
-      120000 &&
+      AGENDA_POLICY.respaldo_segundos * 1000 &&
     Date.parse(value.vence_en as string) - Date.parse(value.programado_en as string) === 600000
   );
 }
