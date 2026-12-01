@@ -9,6 +9,7 @@ import {
   validVitals,
 } from '../local/testing/sqlite-test-harness';
 import { pullVitalsHistory } from './vitals-history';
+import { getSyncStatusLabel } from '../../features/vitals/vitals-formatters';
 
 const harness = createSqliteTestHarness();
 afterEach(() => harness.cleanup());
@@ -71,8 +72,10 @@ describe('historial de signos compartido entre teléfonos (C-17)', () => {
       saturacion_o2: 98,
       dolor_ena: 0,
       fecha_subida: '2026-12-01T01:04:02Z',
-      estado_envio: 'enviado',
+      estado_envio: 'aceptado',
     });
+    // El paciente ve la misma etiqueta que en los signos enviados desde este teléfono.
+    expect(getSyncStatusLabel(row!)).toBe('Enviado al Médico');
     expect(await s.repository.pendingCount()).toBe(0);
   });
 
