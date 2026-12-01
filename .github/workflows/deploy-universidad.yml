@@ -41,6 +41,9 @@ jobs:
           OWNER: ${{ github.repository_owner }}
           SERVICE: ${{ matrix.service }}
         run: echo "tag=ghcr.io/${OWNER,,}/quimiocare-$SERVICE:$GITHUB_SHA" >> "$GITHUB_OUTPUT"
+      - name: Date of the Debian security updates
+        id: updates
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
       - name: Build once on GitHub, never on the 4 GB server
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -50,6 +53,9 @@ jobs:
           load: true
           push: false
           tags: ${{ steps.image.outputs.tag }}
+          # A new date invalidates the cached apt-get upgrade layer once a day (CVE-2026-85091).
+          build-args: |
+            DEBIAN_UPDATES_DATE=${{ steps.updates.outputs.date }}
           labels: |
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
