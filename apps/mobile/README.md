@@ -15,7 +15,7 @@ La historia de cada incremento, con sus escenarios de aceptación de ese momento
 | Acceso y consentimiento | Google con OAuth 2.0 + PKCE (Supabase), términos versionados y RUT.                                                                   |
 | Signos vitales          | Registro validado (temperatura, presión, pulso, SatO2, dolor ENA obligatorio), historial por día y gráfico semanal.                   |
 | Seguimiento ePRO        | Formularios versionados con preguntas condicionales, borradores locales y envío al servidor.                                          |
-| Orientación de síntomas | Motor de reglas versionado que orienta en A1, A2, B, C o D. La definición sigue en `draft` y se evalúa en modo sintético.             |
+| Orientación de síntomas | UKONS Triage Tool v3 (2024), traducida y autorizada: temperatura, problemas y grado; resultado verde, ámbar, rojo o SAMU 131.         |
 | Educación               | 42 infografías verificadas por SHA-256, 44 videos de YouTube y 4 podcasts (CUIDAQUIMIO).                                              |
 | Reportes                | PDF (expo-print) y Excel (SheetJS) de 7, 30 o 90 días, cifrados en el teléfono. Identifican al paciente con nombre y RUT (ver abajo). |
 | Recordatorios y agenda  | Recordatorios locales y agenda compartida con el gateway: push a la hora y respaldo local 30 s después.                               |
@@ -153,8 +153,8 @@ correo), el archivo queda fuera del control de la app; por eso el aviso previo.
 
 ## Limitaciones conocidas
 
-- La orientación de síntomas no tiene aprobación clínica y el plan paliativo individual está
-  desactivado.
+- La orientación de síntomas aplica UKONS v3 adaptada al paciente con las decisiones D1 a D7 aprobadas por
+  el profesor guía (01-12-2026); no se validó con pacientes reales y no avisa a ningún profesional.
 - Las reglas de PowerSync solo admiten a los pacientes sintéticos A y B.
 - La retención de datos clínicos de 90 días está implementada pero desactivada
   (`CLINICAL_RETENTION_ENABLED`). Activarla borra datos del teléfono y habría que probarla aparte;
