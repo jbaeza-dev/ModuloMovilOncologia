@@ -50,6 +50,10 @@ describe('Validated gateway configuration', () => {
       AUTH_EXPECTED_ISSUER: 'https://auth.example.test',
       CLINICAL_API_URL: 'https://clinical.example.test',
       AI_API_URL: 'https://ai.example.test',
+      AUTH_ALLOWED_ALGORITHM: 'ES256',
+      AUTH_VERIFY_KEY: undefined,
+      AUTH_JWKS_URL: 'https://auth.example.test/.well-known/jwks.json',
+      GATEWAY_CURSOR_KEY: 'synthetic-cursor-key-minimum-32-chars-long',
     };
     expect(testConfig(production).appEnv).toBe('production');
     expect(() => testConfig({ ...production, AI_API_URL: 'http://ai' })).toThrow();
@@ -60,6 +64,38 @@ describe('Validated gateway configuration', () => {
         GATEWAY_DATABASE_URL: 'postgresql://u:p@db/qc_gateway_real?sslmode=disable',
       }),
     ).toThrow();
+  });
+
+  it('R.2: fuera de demo exige RS256 o ES256 y una clave de cursor propia', () => {
+    const production = {
+      APP_ENV: 'production',
+      GATEWAY_DATABASE_URL: 'postgresql://u:p@db/qc_gateway_real?sslmode=verify-full',
+      AUTH_EXPECTED_ISSUER: 'https://auth.example.test',
+      CLINICAL_API_URL: 'https://clinical.example.test',
+      AI_API_URL: 'https://ai.example.test',
+    };
+    // HS256 con clave compartida, aunque se declare una clave de cursor propia.
+    expect(() =>
+      testConfig({
+        ...production,
+        GATEWAY_CURSOR_KEY: 'synthetic-cursor-key-minimum-32-chars-long',
+      }),
+    ).toThrow('AUTH_ALLOWED_ALGORITHM');
+    // Con ES256 y JWKS, sin GATEWAY_CURSOR_KEY no hay respaldo.
+    expect(() =>
+      testConfig({
+        ...production,
+        AUTH_ALLOWED_ALGORITHM: 'ES256',
+        AUTH_VERIFY_KEY: undefined,
+        AUTH_JWKS_URL: 'https://auth.example.test/.well-known/jwks.json',
+      }),
+    ).toThrow('GATEWAY_CURSOR_KEY');
+  });
+
+  it('R.2: en demo HS256 sigue permitido y la clave de cursor puede reutilizar la de verificación', () => {
+    const demo = testConfig();
+    expect(demo.authAlgorithm).toBe('HS256');
+    expect(demo.cursorKey).toBe(demo.authVerifyKey);
   });
 
   it('enforces hardened security rules in universidad-demo mode', () => {
