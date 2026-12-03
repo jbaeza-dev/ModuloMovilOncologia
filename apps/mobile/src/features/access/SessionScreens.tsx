@@ -195,7 +195,9 @@ export function OnlineConsentScreen() {
     current = snapshot.consent?.consentimiento_actual,
     // Aceptación vigente confirmada por el servidor, aunque los envíos sigan pausados por otra
     // causa (por ejemplo, un tratamiento aún sin vincular).
-    accepted = canUpload(snapshot.consent ?? null, term ?? null);
+    // Una revocación hecha desde la app (A.5) prevalece sobre la aceptación que conserva el servidor.
+    revokedHere = Boolean(snapshot.consentRevokedAt),
+    accepted = !revokedHere && canUpload(snapshot.consent ?? null, term ?? null);
   return (
     <Screen mascotPose="lectura" title="Consentimientos">
       <BodyText>Revisa los términos vigentes y si tu aceptación está confirmada.</BodyText>
@@ -230,9 +232,11 @@ export function OnlineConsentScreen() {
             ? 'Consentimiento vigente confirmado.'
             : accepted
               ? 'Tu aceptación de los términos vigentes está confirmada. Los envíos se activarán cuando se vincule tu tratamiento.'
-              : current?.revocado
-                ? 'El acto anterior está revocado. Se requiere una aceptación nueva.'
-                : 'Los envíos siguen pausados hasta confirmar tu aceptación de los términos vigentes. Necesitas conexión para hacerlo.'}
+              : revokedHere
+                ? 'Revocaste tu consentimiento desde esta app. Para reanudar los envíos, vuelve a aceptar los términos vigentes.'
+                : current?.revocado
+                  ? 'El acto anterior está revocado. Se requiere una aceptación nueva.'
+                  : 'Los envíos siguen pausados hasta confirmar tu aceptación de los términos vigentes. Necesitas conexión para hacerlo.'}
         </BodyText>
         {current ? <DetailRow label="Aceptado el" value={formatDate(current.otorgado_el)} /> : null}
         {accepted ? null : (

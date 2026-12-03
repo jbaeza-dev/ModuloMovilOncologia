@@ -33,6 +33,11 @@ function cancelledRequest(): Error {
   error.name = 'AbortError';
   return error;
 }
+/** Marca, por cuenta, de la revocación del consentimiento hecha desde la app (A.5). */
+const REVOCATION_KEY = 'consent-revoked-';
+const REVOKED_MESSAGE =
+  'Revocaste tu consentimiento: los envíos a tu equipo de salud están detenidos. Tus registros quedan guardados en este teléfono.';
+
 export class HttpSessionAdapter implements SessionAdapter {
   readonly config: SessionConfig;
   readonly vault: CredentialVault;
@@ -54,6 +59,7 @@ export class HttpSessionAdapter implements SessionAdapter {
     consent: null,
     terms: null,
     uploadAllowed: false,
+    consentRevokedAt: null,
     message: null,
     failureCode: null,
     revision: 0,
@@ -610,6 +616,19 @@ export class HttpSessionAdapter implements SessionAdapter {
       this.assert(epoch, owner);
       if (r.status !== 200) throw new SessionFailure('invalid');
       const consent = check.consentState(r.body, owner);
+      const revokedAt = await this.localRevocation(owner);
+      this.assert(epoch, owner);
+      if (revokedAt) {
+        this.update({
+          terms,
+          consent,
+          consentRevokedAt: revokedAt,
+          uploadAllowed: false,
+          state: 'terms_pending',
+          message: REVOKED_MESSAGE,
+        });
+        return;
+      }
       const allowed =
         check.canUpload(consent, terms) &&
         !this.snapshot.stale &&
@@ -620,6 +639,7 @@ export class HttpSessionAdapter implements SessionAdapter {
       this.update({
         terms,
         consent,
+        consentRevokedAt: null,
         uploadAllowed: allowed,
         state: allowed
           ? 'context_ready'
@@ -669,6 +689,9 @@ export class HttpSessionAdapter implements SessionAdapter {
       typeof actual.revocado !== 'boolean'
     )
       throw new SessionFailure('invalid');
+    // La aceptación nueva quedó confirmada por el servidor: termina la revocación hecha en la app.
+    await this.vault.remove(REVOCATION_KEY + owner);
+    this.assert(epoch, owner);
     // A 200 replay can describe a revoked act. Only a fresh C-15 may reopen uploads.
     await this.refreshConsent();
     this.assert(epoch, owner);
@@ -677,6 +700,41 @@ export class HttpSessionAdapter implements SessionAdapter {
     // Consent success is independent of clinical linkage. Keep uploads paused until context exists.
     if (!check.canUpload(this.snapshot.consent, this.snapshot.terms))
       throw new SessionFailure('denied');
+  }
+  /**
+   * Revoca el consentimiento desde la app (A.5, Ley 21.719). El contrato clínico RC3.2 no tiene una
+   * operación de revocación, así que se guarda en este teléfono: los envíos clínicos se detienen
+   * hasta que el paciente vuelva a aceptar los términos. La sesión, el historial, los recordatorios
+   * y las guías siguen disponibles. El servidor no se entera; avisar al centro queda a cargo del
+   * paciente (la pantalla de privacidad lo explica).
+   */
+  async revokeConsent(): Promise<void> {
+    const owner = this.current?.owner,
+      epoch = this.epoch;
+    if (!owner) throw new SessionFailure('expired');
+    const at = new Date(this.now()).toISOString();
+    await this.vault.write(
+      REVOCATION_KEY + owner,
+      JSON.stringify({ at, terms: this.snapshot.terms?.id ?? null }),
+    );
+    this.assert(epoch, owner);
+    this.update({
+      consentRevokedAt: at,
+      uploadAllowed: false,
+      state: 'terms_pending',
+      message: REVOKED_MESSAGE,
+    });
+  }
+  private async localRevocation(owner: string): Promise<string | null> {
+    const stored = await this.vault.read(REVOCATION_KEY + owner);
+    if (!stored) return null;
+    try {
+      const value = JSON.parse(stored) as { at?: unknown };
+      return typeof value.at === 'string' ? value.at : new Date(this.now()).toISOString();
+    } catch {
+      // Ante una marca dañada se mantiene la revocación: no se reanudan envíos sin una aceptación nueva.
+      return new Date(this.now()).toISOString();
+    }
   }
   async credentialsForSync(): Promise<{
     token: string;
@@ -744,6 +802,7 @@ export class HttpSessionAdapter implements SessionAdapter {
       consent: null,
       terms: null,
       uploadAllowed: false,
+      consentRevokedAt: null,
       stale: true,
       message: null,
     });

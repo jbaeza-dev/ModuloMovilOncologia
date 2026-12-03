@@ -614,6 +614,57 @@ describe('Online authoritative consent', () => {
     ).toBe(false);
   });
 });
+describe('Revocación del consentimiento desde la app (A.5, Ley 21.719)', () => {
+  it('detiene los envíos, deja la sesión abierta y lo recuerda al reiniciar la app', async () => {
+    const h = harness();
+    await login(h);
+    expect(h.session.getSnapshot().uploadAllowed).toBe(true);
+    await h.session.revokeConsent();
+    const snapshot = h.session.getSnapshot();
+    expect(snapshot.uploadAllowed).toBe(false);
+    expect(snapshot.consentRevokedAt).toEqual(expect.any(String));
+    expect(h.session.getState()).toBe('terms_pending');
+    expect(snapshot.message).toMatch(/Revocaste tu consentimiento/);
+    expect(h.session.getCurrentUser()?.id).toBe(owner);
+    await expect(h.session.credentialsForSync()).rejects.toMatchObject({ kind: 'denied' });
+    // Una nueva consulta al servidor (que sigue con la aceptación anterior) no la reactiva.
+    await h.session.refreshConsent();
+    expect(h.session.getSnapshot().uploadAllowed).toBe(false);
+    const restarted = harness(h.vault);
+    await restarted.session.restore();
+    expect(restarted.session.getSnapshot().uploadAllowed).toBe(false);
+    expect(restarted.session.getSnapshot().consentRevokedAt).toBe(snapshot.consentRevokedAt);
+  });
+  it('volver a aceptar envía una decisión nueva y reanuda los envíos', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    await h.session.acceptTerms();
+    const posts = h.calls.filter((v) => v.path.endsWith('/consentimientos') && v.method === 'POST');
+    expect(posts).toHaveLength(1);
+    expect(h.session.getSnapshot().consentRevokedAt).toBeNull();
+    expect(h.session.getSnapshot().uploadAllowed).toBe(true);
+    await expect(h.session.credentialsForSync()).resolves.toMatchObject({ owner });
+  });
+  it('si la nueva aceptación no llega al servidor, la revocación se mantiene', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    h.dropAccept();
+    await expect(h.session.acceptTerms()).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(h.session.getSnapshot().consentRevokedAt).toEqual(expect.any(String));
+    expect(h.session.getSnapshot().uploadAllowed).toBe(false);
+  });
+  it('la revocación es de la cuenta que la hizo', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    await h.session.logout();
+    await login(h, 1);
+    expect(h.session.getSnapshot().consentRevokedAt).toBeNull();
+    expect(h.session.getSnapshot().uploadAllowed).toBe(true);
+  });
+});
 describe('Durable device revocation and environment settings', () => {
   it('cancels queued A registrations rather than rebinding them to a newly signed-in B', async () => {
     const h = harness();
