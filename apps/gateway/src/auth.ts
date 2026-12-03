@@ -11,12 +11,22 @@ export interface Principal {
   readonly token: string;
 }
 
+/**
+ * En modo distribuido las claves vienen de qc-jwks, local y renovado cada dos horas: no se guardan
+ * en memoria, para no seguir aceptando una clave retirada. En modo directo se consulta a Supabase
+ * con una caché de 5 minutos.
+ */
+export function jwksCacheOptions(mode: GatewayConfig['authJwksMode']) {
+  return mode === 'distributed'
+    ? { cooldownDuration: 0, cacheMaxAge: 0 }
+    : { cooldownDuration: 5000, cacheMaxAge: 300000 };
+}
+
 export function authenticator(config: GatewayConfig, log: Logger) {
   const key = config.authJwksUrl
     ? createRemoteJWKSet(new URL(config.authJwksUrl), {
         timeoutDuration: config.dependencyTimeoutMs,
-        cooldownDuration: config.authJwksUrl === 'http://qc-jwks:3004/jwks.json' ? 0 : 5000,
-        cacheMaxAge: config.authJwksUrl === 'http://qc-jwks:3004/jwks.json' ? 0 : 300000,
+        ...jwksCacheOptions(config.authJwksMode),
         [customFetch]: async (url, options) => {
           const response = await fetch(url, options);
           if (response.status !== 200) throw new Error('Key authority unavailable.');

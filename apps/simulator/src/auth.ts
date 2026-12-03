@@ -16,21 +16,32 @@ const hashToken = (token: string) => createHash('sha256').update(token).digest('
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * En modo distribuido las claves vienen de qc-jwks, local y renovado cada dos horas: no se guardan
+ * en memoria, para no seguir aceptando una clave retirada. En modo directo se consulta a Supabase
+ * con una caché de 5 minutos.
+ */
+export function jwksCacheOptions(mode: SimulatorConfig['authJwksMode']) {
+  return mode === 'distributed'
+    ? { cooldownDuration: 0, cacheMaxAge: 0 }
+    : { cooldownDuration: 5000, cacheMaxAge: 300000 };
+}
+
 const remoteJwks = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
-function getJwks(url: string) {
-  let jwks = remoteJwks.get(url);
+function getJwks(url: string, mode: SimulatorConfig['authJwksMode']) {
+  const cacheKey = mode + ' ' + url;
+  let jwks = remoteJwks.get(cacheKey);
   if (!jwks) {
     jwks = createRemoteJWKSet(new URL(url), {
       timeoutDuration: 5000,
-      cooldownDuration: url === 'http://qc-jwks:3004/jwks.json' ? 0 : 5000,
-      cacheMaxAge: url === 'http://qc-jwks:3004/jwks.json' ? 0 : 300000,
+      ...jwksCacheOptions(mode),
       [customFetch]: async (url, options) => {
         const response = await fetch(url, options);
         if (response.status !== 200) throw new Error('Key authority unavailable.');
         return response;
       },
     });
-    remoteJwks.set(url, jwks);
+    remoteJwks.set(cacheKey, jwks);
   }
   return jwks;
 }
@@ -114,7 +125,7 @@ export async function verifyExternalAccess(
   if (token.length > 8192) throw unauthorized();
   try {
     const jwksUrl = config.authJwksUrl || `${config.issuer}/.well-known/jwks.json`;
-    const jwks = getJwks(jwksUrl);
+    const jwks = getJwks(jwksUrl, config.authJwksMode);
     const { payload } = await jwtVerify(token, jwks, {
       algorithms: [config.authAlgorithm ?? 'ES256'],
       issuer: config.issuer,
