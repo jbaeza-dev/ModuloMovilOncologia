@@ -9,6 +9,8 @@ export interface GatewayConfig {
   authAudience: string;
   authAlgorithm: 'HS256' | 'RS256' | 'ES256';
   authJwksUrl?: string;
+  /** «distributed»: claves servidas por qc-jwks dentro de la red de contenedores (sin caché). */
+  authJwksMode: 'direct' | 'distributed';
   cursorKey: string;
   authVerifyKey: string;
   dependencyTimeoutMs: number;
@@ -23,6 +25,12 @@ export interface GatewayConfig {
   /** Consultas por minuto y cuenta al asistente (G-06), más costosas que las demás. */
   rateLimitAiPerMinute: number;
 }
+/**
+ * Dirección interna del modo de claves distribuidas (infra/universidad/JWKS_DISTRIBUIDO.md): el
+ * contenedor qc-jwks sirve las claves públicas de Supabase solo dentro de la red de contenedores.
+ */
+export const DISTRIBUTED_JWKS_URL = 'http://qc-jwks:3004/jwks.json';
+
 export class ConfigurationError extends Error {
   constructor(readonly field: string) {
     super(`Configuración inválida: ${field}.`);
@@ -112,11 +120,14 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   const authVerifyKey = authAlgorithm === 'HS256' ? required('AUTH_VERIFY_KEY') : '';
   if (authAlgorithm === 'HS256' && (Buffer.byteLength(authVerifyKey) < 32 || env.AUTH_JWKS_URL))
     throw new ConfigurationError('AUTH_VERIFY_KEY');
+  const authJwksMode = env.AUTH_JWKS_MODE ?? 'direct';
+  if (authJwksMode !== 'direct' && authJwksMode !== 'distributed')
+    throw new ConfigurationError('AUTH_JWKS_MODE');
   const authJwksUrl = authAlgorithm === 'HS256' ? undefined : dependencyUrl('AUTH_JWKS_URL');
   if (
     authJwksUrl?.startsWith('http:') &&
     appEnv === 'universidad-demo' &&
-    !(env.AUTH_JWKS_MODE === 'distributed' && authJwksUrl === 'http://qc-jwks:3004/jwks.json')
+    !(authJwksMode === 'distributed' && authJwksUrl === DISTRIBUTED_JWKS_URL)
   )
     throw new ConfigurationError('AUTH_JWKS_URL');
   if (authJwksUrl && env.AUTH_VERIFY_KEY) throw new ConfigurationError('AUTH_VERIFY_KEY');
@@ -141,6 +152,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
     authAudience: required('AUTH_EXPECTED_AUDIENCE'),
     authAlgorithm: authAlgorithm as GatewayConfig['authAlgorithm'],
     ...(authJwksUrl ? { authJwksUrl } : {}),
+    authJwksMode,
     cursorKey,
     authVerifyKey,
     dependencyTimeoutMs,

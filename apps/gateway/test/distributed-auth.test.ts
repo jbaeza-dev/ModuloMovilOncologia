@@ -41,6 +41,7 @@ it('distributed verifier evicts revoked keys and fails closed after authority ex
       authAudience: 'authenticated',
       authAlgorithm: 'ES256',
       authJwksUrl: 'http://qc-jwks:3004/jwks.json',
+      authJwksMode: 'distributed',
       authVerifyKey: '',
     },
     () => {},

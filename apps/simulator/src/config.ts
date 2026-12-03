@@ -14,6 +14,8 @@ export interface SimulatorConfig {
   authProvider: 'synthetic' | 'supabase';
   authAlgorithm?: 'ES256' | 'RS256';
   authJwksUrl?: string | undefined;
+  /** «distributed»: claves servidas por qc-jwks dentro de la red de contenedores (sin caché). */
+  authJwksMode: 'direct' | 'distributed';
   authPublicKey?: string | undefined;
   apiDocsEnabled: boolean;
   preparationEnabled?: boolean;
@@ -25,6 +27,12 @@ export interface SimulatorConfig {
   /** Orígenes de navegador exactos autorizados por CORS; vacío = ninguno (Android no usa CORS). */
   corsOrigins: string[];
 }
+
+/**
+ * Dirección interna del modo de claves distribuidas (infra/universidad/JWKS_DISTRIBUIDO.md): el
+ * contenedor qc-jwks sirve las claves públicas de Supabase solo dentro de la red de contenedores.
+ */
+export const DISTRIBUTED_JWKS_URL = 'http://qc-jwks:3004/jwks.json';
 
 function readCorsOrigins(value: string | undefined): string[] {
   const origins = [
@@ -86,6 +94,13 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): SimulatorConfi
     (appEnv === 'universidad-demo' && authProvider !== 'supabase')
   )
     throw new Error('AUTH_PROVIDER inválido.');
+  const authJwksMode = env.AUTH_JWKS_MODE ?? 'direct';
+  if (authJwksMode !== 'direct' && authJwksMode !== 'distributed')
+    throw new Error('AUTH_JWKS_MODE inválido.');
+  const distributedJwks = (jwks: URL) =>
+    authJwksMode === 'distributed' &&
+    appEnv === 'universidad-demo' &&
+    jwks.href === DISTRIBUTED_JWKS_URL;
   const authAlgorithm = env.AUTH_ALLOWED_ALGORITHM ?? 'ES256';
   if (authProvider === 'supabase') {
     if (!['ES256', 'RS256'].includes(authAlgorithm))
@@ -93,23 +108,14 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): SimulatorConfi
     const issuer = new URL(required('AUTH_EXPECTED_ISSUER'));
     const jwks = new URL(required('AUTH_JWKS_URL'));
     if (
-      [
-        issuer,
-        ...(env.AUTH_JWKS_MODE === 'distributed' &&
-        appEnv === 'universidad-demo' &&
-        jwks.href === 'http://qc-jwks:3004/jwks.json'
-          ? []
-          : [jwks]),
-      ].some((u) => u.protocol !== 'https:' || u.username || u.password || u.search || u.hash)
+      [issuer, ...(distributedJwks(jwks) ? [] : [jwks])].some(
+        (u) => u.protocol !== 'https:' || u.username || u.password || u.search || u.hash,
+      )
     )
       throw new Error('Supabase exige issuer y JWKS HTTPS.');
     if (
       jwks.href !== issuer.href.replace(/\/$/, '') + '/.well-known/jwks.json' &&
-      !(
-        env.AUTH_JWKS_MODE === 'distributed' &&
-        appEnv === 'universidad-demo' &&
-        jwks.href === 'http://qc-jwks:3004/jwks.json'
-      )
+      !distributedJwks(jwks)
     )
       throw new Error('AUTH_JWKS_URL no corresponde al issuer.');
   }
@@ -169,6 +175,7 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): SimulatorConfi
     port,
     authProvider,
     authJwksUrl,
+    authJwksMode,
     authPublicKey,
     apiDocsEnabled,
     ...(operatorAllowedEmails === undefined ? {} : { operatorAllowedEmails }),
