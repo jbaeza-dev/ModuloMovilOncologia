@@ -7,6 +7,7 @@ import type { VitalWithSyncRecord } from '../../data/local/repository';
 import { useAppTheme } from '../../providers/ThemeProvider';
 import { theme } from '../../theme';
 import { getCivilPartsInTimeZone } from '../../services/reminders/reminder-status';
+import { TEMPERATURE_ALERT_HIGH_C, isTemperatureAlert } from './vitals-formatters';
 
 export type VitalsMetric = 'bp' | 'temp' | 'pulse' | 'sat' | 'pain';
 
@@ -210,7 +211,6 @@ export function formatBarTopLabel(
 const PLOT_TOP = 26;
 const PLOT_HEIGHT = 128;
 const FEVER = '#E11D48';
-const WARM = '#D97706';
 
 /** Segmento entre dos puntos, dibujado con una vista rotada (sin dependencias nativas). */
 function LineSegment({
@@ -355,11 +355,7 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
   const topValueFor = (stats: DailyMetricStats) =>
     metric === 'bp' ? (stats.systolic ?? stats.diastolic) : stats.value;
   const pointColor = (value: number) =>
-    metric === 'temp' && value >= 38.0
-      ? FEVER
-      : metric === 'temp' && value >= 37.3
-        ? WARM
-        : appTheme.colors.primary;
+    metric === 'temp' && isTemperatureAlert(value) ? FEVER : appTheme.colors.primary;
 
   const seriesDefs: Array<{
     key: string;
@@ -462,15 +458,13 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
           <>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { borderColor: appTheme.colors.primary }]} />
-              <Text style={styles.legendLabel}>Normal (&lt;37.3 °C)</Text>
+              <Text style={styles.legendLabel}>Normal (36,0 a 37,4 °C)</Text>
             </View>
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { borderColor: FEVER }]} />
-              <Text style={styles.legendLabel}>Fiebre (≥38.0 °C)</Text>
-            </View>
-            <View style={styles.legendItem}>
-              <View style={[styles.legendDot, { borderColor: WARM }]} />
-              <Text style={styles.legendLabel}>Temperatura elevada (37.3 a 37.9 °C)</Text>
+              <Text style={styles.legendLabel}>
+                Requiere orientación (≥ 37,5 °C o &lt; 36,0 °C)
+              </Text>
             </View>
           </>
         ) : (
@@ -498,23 +492,14 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
             <View key={pct} style={[styles.gridLine, { top: yFor(pct) }]} />
           ))}
           {metric === 'temp' ? (
-            <>
-              <View
-                style={[styles.referenceLine, { top: yFor(heightFor(38.0)), borderColor: FEVER }]}
-              >
-                <Text style={[styles.referenceLineLabel, { color: FEVER }]}>38° Fiebre</Text>
-              </View>
-              <View
-                style={[
-                  styles.referenceLine,
-                  { top: yFor(heightFor(37.0)), borderColor: appTheme.colors.inputBorder },
-                ]}
-              >
-                <Text style={[styles.referenceLineLabel, { color: appTheme.colors.secondary }]}>
-                  37°
-                </Text>
-              </View>
-            </>
+            <View
+              style={[
+                styles.referenceLine,
+                { top: yFor(heightFor(TEMPERATURE_ALERT_HIGH_C)), borderColor: FEVER },
+              ]}
+            >
+              <Text style={[styles.referenceLineLabel, { color: FEVER }]}>37,5 °C</Text>
+            </View>
           ) : null}
           {chartWidth > 0
             ? series.map((serie) => (

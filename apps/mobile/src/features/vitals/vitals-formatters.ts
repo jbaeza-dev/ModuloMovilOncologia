@@ -7,6 +7,21 @@ import {
 
 const DEFAULT_TIMEZONE = 'America/Santiago';
 
+/**
+ * Umbrales de temperatura de UKONS v3 para pacientes con tratamiento sistémico anticáncer
+ * (TSAC): 37,5 °C o más, o menos de 36,0 °C, es alerta. Son los mismos que usa el motor de
+ * orientación (features/triage/ukons/ukons-engine.ts); el gráfico solo los muestra.
+ */
+export const TEMPERATURE_ALERT_HIGH_C = 37.5;
+export const TEMPERATURE_ALERT_LOW_C = 36.0;
+
+/** Indica si la temperatura está fuera del rango normal de UKONS v3 con TSAC. */
+export function isTemperatureAlert(value: number): boolean {
+  // Se compara en décimas para evitar errores de coma flotante (37,5 se guarda como 37.5).
+  const tenths = Math.round(value * 10);
+  return tenths >= TEMPERATURE_ALERT_HIGH_C * 10 || tenths < TEMPERATURE_ALERT_LOW_C * 10;
+}
+
 export function formatTemperature(value: number): string {
   // En es-CL se usa coma decimal: 36.8 -> "36,8"
   return value.toLocaleString('es-CL', {
