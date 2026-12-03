@@ -123,6 +123,16 @@ describe('Weekly Vitals Chart UI (Etapa 8)', () => {
     announceSpy.mockRestore();
   });
 
+  it('usa en la leyenda de temperatura el umbral de 37,5 °C de UKONS v3 con TSAC', async () => {
+    await render(<WeeklyVitalsChart records={mockRecords} />);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Ver gráfica de Temperatura' }));
+
+    expect(screen.getByText('Normal (36,0 a 37,4 °C)')).toBeTruthy();
+    expect(screen.getByText('Requiere orientación (≥ 37,5 °C o < 36,0 °C)')).toBeTruthy();
+    expect(screen.queryByText(/37\.3/)).toBeNull();
+    expect(screen.queryByText(/38\.0/)).toBeNull();
+  });
+
   it('despliega la tabla accesible TalkBack con los 7 días y valores exactos', async () => {
     await render(<WeeklyVitalsChart records={mockRecords} />);
 

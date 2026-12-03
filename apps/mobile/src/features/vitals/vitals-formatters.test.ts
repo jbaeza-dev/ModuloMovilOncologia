@@ -6,6 +6,7 @@ import {
   formatVitalsSummary,
   getDaySectionTitle,
   groupVitalsByDay,
+  isTemperatureAlert,
 } from './vitals-formatters';
 
 describe('vitals-formatters', () => {
@@ -203,6 +204,20 @@ describe('vitals-formatters', () => {
       expect(label).toContain('Temperatura: 36,8 °C · Pulso: 72 latidos/min');
       expect(label).toContain('Guardado en este dispositivo');
       expect(label).not.toContain('Sin registro');
+    });
+  });
+
+  describe('isTemperatureAlert (UKONS v3 con TSAC)', () => {
+    it('marca alerta desde 37,5 °C y bajo 36,0 °C', () => {
+      expect(isTemperatureAlert(37.5)).toBe(true);
+      expect(isTemperatureAlert(38.2)).toBe(true);
+      expect(isTemperatureAlert(35.9)).toBe(true);
+    });
+
+    it('no marca alerta entre 36,0 y 37,4 °C', () => {
+      expect(isTemperatureAlert(36.0)).toBe(false);
+      expect(isTemperatureAlert(37.3)).toBe(false);
+      expect(isTemperatureAlert(37.4)).toBe(false);
     });
   });
 });
