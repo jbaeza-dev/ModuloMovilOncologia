@@ -110,6 +110,45 @@ describe('NotificationCoordinator', () => {
     expect(adapter.scheduled.size).toBe(count1);
   });
 
+  it('rescheduleAll vuelve a programar todos los avisos con nuevos trabajos nativos conservando los UUID', async () => {
+    const db = open();
+    await migrateDatabase(db);
+    await seedPatientContextIfEmpty(db, patientA, patientB);
+
+    const repo = createReminderRepository(db, patientA);
+    await repo.setPreferences(true);
+    await repo.saveRule({
+      tipo: 'registro_vitales',
+      diasSemana: [1, 2, 3, 4, 5, 6, 7],
+      horasMinutos: ['09:00'],
+      habilitado: true,
+    });
+
+    const adapter = new FakeNotificationAdapter();
+    const coordinator = new NotificationCoordinator(db, adapter, () => '2026-10-13T00:00:00Z');
+
+    await coordinator.reconcile(patientA);
+    const before = Array.from(adapter.scheduled.values());
+    expect(before.length).toBeGreaterThan(0);
+    const nativeBefore = new Set(before.map((item) => item.nativeId));
+    const notifIdsBefore = before.map((item) => item.payload?.notificacionId).sort();
+
+    // Al conceder «Alarmas y recordatorios», los avisos ya programados (inexactos) se reemplazan.
+    const res = await coordinator.rescheduleAll(patientA);
+    expect(res.status).toBe('programada');
+
+    const after = Array.from(adapter.scheduled.values());
+    expect(after).toHaveLength(before.length);
+    expect(after.some((item) => nativeBefore.has(item.nativeId))).toBe(false);
+    expect(after.map((item) => item.payload?.notificacionId).sort()).toEqual(notifIdsBefore);
+
+    const rows = await db.all<{ estado: string }>(
+      "SELECT estado FROM notificacion_local WHERE paciente_id = ? AND estado IN ('pendiente', 'programada', 'cancelada')",
+      [patientA],
+    );
+    expect(rows.every((row) => row.estado === 'programada')).toBe(true);
+  });
+
   it('desempata duplicados en el SO conservando una sola notificación nativa', async () => {
     const db = open();
     await migrateDatabase(db);

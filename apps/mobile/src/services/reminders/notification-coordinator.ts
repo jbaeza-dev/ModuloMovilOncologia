@@ -228,6 +228,20 @@ export class NotificationCoordinator {
   }
 
   /**
+   * Cancela y vuelve a programar todos los avisos del paciente. Se usa cuando el paciente concede
+   * «Alarmas y recordatorios»: los avisos ya programados quedaron inexactos y Android no los
+   * convierte solos. Conserva los UUID de las ocurrencias; si alguna cancelación falla, queda en
+   * 'cancelacion_pendiente' y la reconciliación la resuelve como siempre.
+   */
+  async rescheduleAll(
+    patientId: string,
+    isContextActive?: () => boolean,
+  ): Promise<CoordinatorResult> {
+    await this.cancelPatientSchedule(patientId);
+    return this.reconcile(patientId, isContextActive);
+  }
+
+  /**
    * Reconcilia la agenda de un paciente de manera determinista.
    */
   async reconcile(patientId: string, isContextActive?: () => boolean): Promise<CoordinatorResult> {

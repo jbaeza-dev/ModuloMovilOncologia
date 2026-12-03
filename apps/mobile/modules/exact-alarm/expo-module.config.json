@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["cl.ubiobio.quimiocare.exactalarm.ExactAlarmModule"]
+  }
+}

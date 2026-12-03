@@ -20,6 +20,7 @@ import { registerNativePush } from '../../services/session/native-session';
 import type { AgendaCoverage } from '../../services/agenda/agenda-coordinator';
 import type { AgendaIntent } from '../../data/agenda/agenda-repository';
 import { useAppTheme } from '../../providers/ThemeProvider';
+import { ExactAlarmCard } from './ExactAlarmCard';
 import { ReliableNoticesCard } from './ReliableNoticesCard';
 const kinds = { signos: 'Signos vitales', epro: 'Cuestionario diario', medicacion: 'Medicación' };
 const days = ['', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
@@ -393,7 +394,10 @@ export function SharedAgendaScreen() {
         />
       </InfoCard>
       {rules.some((rule) => rule.activo) && !deviceBlocked ? (
-        <ReliableNoticesCard onlyWhenNeeded />
+        <>
+          <ExactAlarmCard />
+          <ReliableNoticesCard onlyWhenNeeded />
+        </>
       ) : null}
     </Screen>
   );
