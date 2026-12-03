@@ -11,6 +11,7 @@ import {
 } from '../local/testing/sqlite-test-harness';
 import { migrateDatabase, migrations } from '../local/migrations';
 import { createPatientRepository } from '../local/repository';
+import { insertLegacySymptom } from '../local/testing/legacy-symptom';
 import { clinicalCaptureHook } from './legacy-command';
 import {
   enqueueClinicalCommand,
@@ -232,7 +233,11 @@ describe('P04 C10 immutable transport and owner states', () => {
         clinicalCaptureHook(scope),
       );
     await repo.createVitals(validVitals);
-    await repo.createSymptom('Synthetic old free-text history');
+    await insertLegacySymptom(db, patientA, 'Synthetic old free-text history', {
+      id: second,
+      queueId: 'q2',
+      timestamp: measured,
+    });
     expect(await repo.pendingCount()).toBe(1);
     await db.run("UPDATE qc_clinical_command SET status='pausado' WHERE id=?", [capture]);
     expect((await repo.vital(capture))?.estado_envio).toBe('pausado');
@@ -266,12 +271,11 @@ describe('P04 durable clinical writes (SQLite; native SDK acceptance is separate
   });
   it('does not reinterpret legacy free text as ePRO', async () => {
     const db = await database();
-    await createPatientRepository(
-      db,
-      patientA,
-      ids(capture, 'legacy-queue'),
-      () => measured,
-    ).createSymptom('Dato sintético histórico');
+    await insertLegacySymptom(db, patientA, 'Dato sintético histórico', {
+      id: capture,
+      queueId: 'legacy-queue',
+      timestamp: measured,
+    });
     const target = await database();
     await migrateOwner(db, target, scope);
     expect(await target.first('SELECT id FROM sintomas')).toEqual({ id: capture });

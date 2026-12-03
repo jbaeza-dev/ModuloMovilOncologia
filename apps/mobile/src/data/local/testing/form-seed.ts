@@ -1,6 +1,6 @@
 import type { SqlConnection } from '../core/sql';
-import { type MedicalFormBundle } from './form-types';
-import { ingestMedicalFormBundle, type Clock } from './form-ingestion';
+import { type MedicalFormBundle } from '../forms/form-types';
+import { ingestMedicalFormBundle, type Clock } from '../forms/form-ingestion';
 import {
   SEGUIMIENTO_DOMICILIARIO_BUNDLE_ITEM,
   SEGUIMIENTO_DOMICILIARIO_FORM_ID,

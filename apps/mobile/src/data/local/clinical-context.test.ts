@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { migrateDatabase } from './migrations';
 import { ingestClinicalContextBundle } from './clinical-context/clinical-context-ingestion';
 import { ConflictoIdentidadError } from './clinical-context/clinical-context-types';
-import { createPatientRepository, seedPatientContextIfEmpty } from './repository';
+import { createPatientRepository } from './repository';
+import { seedPatientContextIfEmpty } from './testing/seed-demo-patients';
 import { createSqliteTestHarness, ids, patientA, patientB } from './testing/sqlite-test-harness';
 
 const harness = createSqliteTestHarness();

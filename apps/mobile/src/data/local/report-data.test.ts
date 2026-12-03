@@ -1,7 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { migrateDatabase } from './migrations';
-import { createPatientRepository, seedPatientContextIfEmpty, sinceDays } from './repository';
+import { createPatientRepository, sinceDays } from './repository';
+import { insertLegacySymptom } from './testing/legacy-symptom';
+import { seedPatientContextIfEmpty } from './testing/seed-demo-patients';
 import { buildReportHtml } from '../../features/reports/report-template';
 import {
   createSqliteTestHarness,
@@ -193,7 +195,9 @@ describe('reportes locales y generación de contenido para PDF', () => {
 
     // Registro pasado (válido dentro de 30 días)
     await repoA.createVitals({ ...validVitals, temperatura: 36.6 });
-    await repoA.createSymptom('Náuseas leves por la mañana');
+    await insertLegacySymptom(database, patientA, 'Náuseas leves por la mañana', {
+      timestamp: nowIso,
+    });
 
     // Registro futuro (posterior a nowIso)
     const futureRepo = createPatientRepository(
@@ -203,7 +207,11 @@ describe('reportes locales y generación de contenido para PDF', () => {
       () => '2026-09-29T12:00:00.000Z',
     );
     await futureRepo.createVitals({ ...validVitals, temperatura: 39.5 });
-    await futureRepo.createSymptom('Fiebre futura no computable');
+    await insertLegacySymptom(database, patientA, 'Fiebre futura no computable', {
+      id: 'fut-s',
+      queueId: 'fut-q2',
+      timestamp: '2026-09-29T12:00:00.000Z',
+    });
 
     const reportData = await repoA.getReportData(30, nowIso);
 
@@ -280,7 +288,13 @@ describe('reportes locales y generación de contenido para PDF', () => {
     // Insertar 35 signos y 35 síntomas
     for (let i = 0; i < 35; i++) {
       await repoA.createVitals({ ...validVitals, temperatura: 36.0 + (i % 10) * 0.1 });
-      await repoA.createSymptom(`Síntoma evento #${i + 1}`);
+      const symptomId = `id-${++currentId}`;
+      const symptomQueueId = `id-${++currentId}`;
+      await insertLegacySymptom(database, patientA, `Síntoma evento #${i + 1}`, {
+        id: symptomId,
+        queueId: symptomQueueId,
+        timestamp: new Date(baseTime + currentId * 3600 * 1000).toISOString(),
+      });
     }
 
     const reportData = await repoA.getReportData(30, '2026-09-28T12:00:00.000Z');
@@ -420,7 +434,11 @@ describe('reportes locales y generación de contenido para PDF', () => {
       () => '2026-09-25T12:00:00.000Z',
     );
     await repoA.createVitals({ ...validVitals, temperatura: 36.8 });
-    await repoA.createSymptom('Fatiga moderada');
+    await insertLegacySymptom(database, patientA, 'Fatiga moderada', {
+      id: 's1',
+      queueId: 'q2',
+      timestamp: '2026-09-25T12:00:00.000Z',
+    });
 
     const reportData = await repoA.getReportData(30, '2026-09-28T12:00:00.000Z');
 

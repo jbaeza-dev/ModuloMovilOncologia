@@ -4,7 +4,7 @@ import type { SqlValue } from '../data/local/core/sql';
 import { migrateDatabase } from '../data/local/migrations';
 import { createReminderRepository } from '../data/local/reminders/reminder-repository';
 import type { NotificationJobPayload } from '../data/local/reminders/reminder-types';
-import { seedPatientContextIfEmpty } from '../data/local/repository';
+import { seedPatientContextIfEmpty } from '../data/local/testing/seed-demo-patients';
 import {
   createSqliteTestHarness,
   patientA,

@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { computeSha256 } from '../../utils/crypto';
 import { migrateDatabase } from './migrations';
-import { createPatientRepository, seedPatientContextIfEmpty } from './repository';
+import { createPatientRepository } from './repository';
+import { seedPatientContextIfEmpty } from './testing/seed-demo-patients';
 import { createSqliteTestHarness, ids, patientA, patientB } from './testing/sqlite-test-harness';
 import { buildYouTubeUrls, launchYouTubeVideo, parseYouTubeVideoId } from './education/youtube';
 

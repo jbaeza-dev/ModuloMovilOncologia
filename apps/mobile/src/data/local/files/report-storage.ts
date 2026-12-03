@@ -37,7 +37,7 @@ export function parsePeriodFromReportFilename(fileName: string): number | null {
   const match = fileName.match(REPORT_FILENAME_REGEX);
   if (!match) return null;
   const days = Number(match[1]);
-  if (days !== 7 && days !== 30 && days !== 90 && days !== 365) return null;
+  if (days !== 7 && days !== 30 && days !== 90) return null;
   return days;
 }
 
@@ -386,7 +386,7 @@ export async function persistReportFile(
   patientName?: string,
 ): Promise<{ persistentUri: string; filename: string }> {
   assertSafeId(pacienteId, 'pacienteId');
-  if (periodDays !== 7 && periodDays !== 30 && periodDays !== 90 && periodDays !== 365) {
+  if (periodDays !== 7 && periodDays !== 30 && periodDays !== 90) {
     throw new Error(`Período de reporte no admitido: ${periodDays} días.`);
   }
 
@@ -759,8 +759,7 @@ async function listPatientReportsInternal(
       const match = filename.match(REPORT_FILENAME_REGEX);
       if (!match) continue; // Omitir individualmente archivos con nombres no coincidentes
       const periodDays = Number(match[1]);
-      if (periodDays !== 7 && periodDays !== 30 && periodDays !== 90 && periodDays !== 365)
-        continue; // Omitir períodos inválidos
+      if (periodDays !== 7 && periodDays !== 30 && periodDays !== 90) continue; // Omitir períodos inválidos
 
       const timestampMs = Number(match[3]);
       if (!Number.isFinite(timestampMs)) continue;

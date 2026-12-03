@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { NodeFileStorageAdapter } from '../files/node-file-storage-adapter';
 import { migrateDatabase } from '../migrations';
-import { seedPatientContextIfEmpty } from '../repository';
+import { seedPatientContextIfEmpty } from '../testing/seed-demo-patients';
 import { createSqliteTestHarness, patientA, patientB } from '../testing/sqlite-test-harness';
 import { cleanupRetiredEducationalCopies } from './retired-copy-cleanup';
 

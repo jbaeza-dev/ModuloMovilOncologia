@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { migrateDatabase } from './migrations';
 import { createPatientRepository, sinceDays } from './repository';
+import { insertLegacySymptom } from './testing/legacy-symptom';
 import { InputError, parseSymptomDescription, parseVitalInput } from './validation';
 import {
   createSqliteTestHarness,
@@ -30,7 +31,11 @@ describe('registros y cola local', () => {
       () => measured,
     );
     await repository.createVitals(validVitals);
-    await repository.createSymptom('Molestia de prueba');
+    await insertLegacySymptom(database, patientA, 'Molestia de prueba', {
+      id: 's1',
+      queueId: 'q2',
+      timestamp: measured,
+    });
     const rows = await database.all<{
       tipo_entidad: string;
       registro_id: string;
@@ -76,7 +81,11 @@ describe('registros y cola local', () => {
     );
     const b = createPatientRepository(database, patientB, ids('bv', 'bq'), () => measured);
     await a.createVitals(validVitals);
-    await a.createSymptom('Síntoma A');
+    await insertLegacySymptom(database, patientA, 'Síntoma A', {
+      id: 'as',
+      queueId: 'asq',
+      timestamp: measured,
+    });
     await b.createVitals({ ...validVitals, pulso: 80 });
     expect((await a.vitals('2026-01-01')).map((row) => row.id)).toEqual(['av']);
     expect((await b.vitals('2026-01-01')).map((row) => row.id)).toEqual(['bv']);

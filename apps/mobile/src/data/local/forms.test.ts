@@ -2,15 +2,16 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { migrateDatabase } from './migrations';
 import { ingestMedicalFormBundle } from './forms/form-ingestion';
-import { seedMedicalFormsDemo } from './forms/form-seed';
+import { seedMedicalFormsDemo } from './testing/form-seed';
 import { selectDailyFormAssignment } from './forms/form-repository';
 import {
   ConflictoEntregaError,
   TipoPreguntaNoSoportadoError,
   VersionInmutableError,
 } from './forms/form-types';
-import { createPatientRepository, seedPatientContextIfEmpty } from './repository';
-import { SAMPLE_MEDICAL_FORMS } from '../../features/medical-forms/sample-medical-forms';
+import { createPatientRepository } from './repository';
+import { seedPatientContextIfEmpty } from './testing/seed-demo-patients';
+import { SAMPLE_MEDICAL_FORMS } from './testing/sample-medical-forms';
 import {
   SEGUIMIENTO_DOMICILIARIO_VERSION,
   SEGUIMIENTO_DOMICILIARIO_V1_0_0_BUNDLE_ITEM,

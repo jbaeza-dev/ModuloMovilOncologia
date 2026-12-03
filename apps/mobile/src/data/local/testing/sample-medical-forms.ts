@@ -1,4 +1,4 @@
-import type { MedicalFormDefinition } from './medical-form-types';
+import type { MedicalFormDefinition } from '../../../features/medical-forms/medical-form-types';
 
 export const SAMPLE_MEDICAL_FORMS: MedicalFormDefinition[] = [
   {

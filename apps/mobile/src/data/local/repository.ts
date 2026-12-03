@@ -3,10 +3,8 @@ import { createCatalogRepository } from '../sync/catalog-repository';
 import type { SqlConnection } from './core/sql';
 import { normalizeVitalValues, validateCaptureTimestamp, type VitalValues } from './validation';
 import { createFormRepository } from './forms/form-repository';
-import { seedMedicalFormsDemo } from './forms/form-seed';
 import { createClinicalContextRepository } from './clinical-context/clinical-context-repository';
 import { createConsentRepository } from './consents/consent-repository';
-import { seedClinicalContextDemoInTransaction } from './clinical-context/clinical-context-seed';
 import { createReportRepository } from './reports/report-repository';
 import { createEducationRepository } from './education/education-repository';
 import { createReminderRepository } from './reminders/reminder-repository';
@@ -166,48 +164,6 @@ export function createPatientRepository(
           ],
         );
         if (clinicalHook) await clinicalHook(tx, queueId);
-      });
-      return id;
-    },
-
-    /**
-     * @deprecated Retirado del flujo clínico principal en favor de los formularios de seguimiento diario ePRO.
-     * Conservado exclusivamente para compatibilidad regresiva, exportaciones históricas y pruebas de migración.
-     */
-    async createSymptom(description: string): Promise<string> {
-      const id = newId();
-      const queueId = newId();
-      const timestamp = now();
-      await database.transaction(async (tx) => {
-        await tx.run(
-          `INSERT INTO sintomas (
-            id, paciente_id, fecha_registro, descripcion, creado_localmente_en
-          ) VALUES (?, ?, ?, ?, ?)`,
-          [id, patientId, timestamp, description, timestamp],
-        );
-        await tx.run(
-          `INSERT INTO cola_envio (
-            id, paciente_id, tipo_entidad, registro_id, payload_json,
-            estado, creado_en, actualizado_en
-          ) VALUES (?, ?, 'sintomas', ?, ?, 'pendiente', ?, ?)`,
-          [
-            queueId,
-            patientId,
-            id,
-            JSON.stringify({
-              schemaVersion: 1,
-              entity: 'sintomas',
-              record: {
-                id,
-                paciente_id: patientId,
-                fecha_registro: timestamp,
-                descripcion: description,
-              },
-            }),
-            timestamp,
-            timestamp,
-          ],
-        );
       });
       return id;
     },
@@ -454,111 +410,6 @@ export function createPatientRepository(
 
 export type PatientRepository = ReturnType<typeof createPatientRepository>;
 export type AppRepository = PatientRepository;
-
-export async function seedPatientContextIfEmpty(
-  database: SqlConnection,
-  patientAId: string,
-  patientBId: string,
-  now: Clock = () => new Date().toISOString(),
-) {
-  const timestamp = now();
-  await database.transaction(async (tx) => {
-    // Paciente A (demostración)
-    await tx.run(
-      `INSERT OR IGNORE INTO paciente_cache (
-        paciente_id, nombre, email, rut, obtenido_en
-      ) VALUES (?, ?, ?, ?, ?)`,
-      [patientAId, 'Paciente A de Prueba', 'paciente.a@quimiocare.test', '12.345.678-9', timestamp],
-    );
-    await tx.run(
-      `INSERT OR IGNORE INTO tratamiento_cache (
-        id, paciente_id, tipo, estado, nombre, parametros_json, fecha_inicio, fecha_termino, obtenido_en
-      ) VALUES (?, ?, 'quimioterapia', 'activo', ?, ?, ?, ?, ?)`,
-      [
-        'treat-demo-a',
-        patientAId,
-        'Tratamiento de quimioterapia (demostración)',
-        JSON.stringify({
-          ciclo_actual: 3,
-          total_ciclos: 12,
-          observaciones: 'Seguimiento de demostración sin evaluación clínica.',
-        }),
-        '2026-08-01',
-        '2027-02-01',
-        timestamp,
-      ],
-    );
-
-    // Paciente B (demostración)
-    await tx.run(
-      `INSERT OR IGNORE INTO paciente_cache (
-        paciente_id, nombre, email, rut, obtenido_en
-      ) VALUES (?, ?, ?, ?, ?)`,
-      [patientBId, 'Paciente B de Prueba', 'paciente.b@quimiocare.test', '15.876.543-2', timestamp],
-    );
-    await tx.run(
-      `INSERT OR IGNORE INTO tratamiento_cache (
-        id, paciente_id, tipo, estado, nombre, parametros_json, fecha_inicio, fecha_termino, obtenido_en
-      ) VALUES (?, ?, 'quimioterapia', 'activo', ?, ?, ?, ?, ?)`,
-      [
-        'treat-demo-b',
-        patientBId,
-        'Tratamiento de quimioterapia (demostración)',
-        JSON.stringify({
-          ciclo_actual: 1,
-          total_ciclos: 8,
-          observaciones: 'Seguimiento de demostración sin evaluación clínica.',
-        }),
-        '2026-09-01',
-        '2027-03-01',
-        timestamp,
-      ],
-    );
-
-    // Seed de cuestionarios médicos de demostración (si la migración 004 ya está aplicada)
-    const hasForms = await tx.first<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'formulario_asignacion_cache'",
-    );
-    if (hasForms) {
-      await seedMedicalFormsDemo(tx, patientAId, patientBId, now);
-    }
-
-    // Seed de contexto clínico y consentimientos (si la migración 005 ya está aplicada)
-    const hasClinicalContext = await tx.first<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'ficha_clinica_cache'",
-    );
-    if (hasClinicalContext) {
-      await seedClinicalContextDemoInTransaction(tx, patientAId, patientBId, now);
-    }
-
-    // Seed de recordatorios y preferencias (si la migración 008 ya está aplicada)
-    const hasReminders = await tx.first<{ name: string }>(
-      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'preferencia_avisos'",
-    );
-    if (hasReminders) {
-      // Iniciar con preferencias estrictamente deshabilitadas (habilitado = 0)
-      await tx.run(
-        `INSERT OR IGNORE INTO preferencia_avisos (paciente_id, habilitado, actualizado_el)
-         VALUES (?, 0, ?)`,
-        [patientAId, timestamp],
-      );
-      await tx.run(
-        `INSERT OR IGNORE INTO preferencia_avisos (paciente_id, habilitado, actualizado_el)
-         VALUES (?, 0, ?)`,
-        [patientBId, timestamp],
-      );
-
-      // Regla de plantilla de ejemplo para Paciente A (estrictamente deshabilitada: habilitado = 0)
-      await tx.run(
-        `INSERT OR IGNORE INTO recordatorio_local (
-           id, paciente_id, tipo, medicamento_id, dias_semana, horas_minutos, zona_horaria,
-           fecha_inicio, fecha_fin, habilitado, revision, eliminado_el, creado_el, actualizado_el
-         ) VALUES (?, ?, 'registro_vitales', NULL, '[1,2,3,4,5,6,7]', '["09:00"]', 'America/Santiago', NULL, NULL, 0, 1, NULL, ?, ?)`,
-        ['rule-template-vitales-a', patientAId, timestamp, timestamp],
-      );
-    }
-  });
-}
 
 export function sinceDays(days: 7 | 30 | 90, now: Date = new Date()): string {
   return new Date(now.getTime() - days * 24 * 60 * 60 * 1000).toISOString();

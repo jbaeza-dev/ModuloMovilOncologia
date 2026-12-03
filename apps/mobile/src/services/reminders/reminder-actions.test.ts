@@ -363,7 +363,8 @@ describe('saveReminderWithActivation (reminder-actions)', () => {
     const { createSqliteTestHarness, patientA, patientB } =
       await import('../../data/local/testing/sqlite-test-harness');
     const { migrateDatabase } = await import('../../data/local/migrations');
-    const { seedPatientContextIfEmpty } = await import('../../data/local/repository');
+    const { seedPatientContextIfEmpty } =
+      await import('../../data/local/testing/seed-demo-patients');
     const { createReminderRepository } =
       await import('../../data/local/reminders/reminder-repository');
 
@@ -486,7 +487,8 @@ describe('saveReminderWithActivation (reminder-actions)', () => {
     const { createSqliteTestHarness, patientA, patientB } =
       await import('../../data/local/testing/sqlite-test-harness');
     const { migrateDatabase } = await import('../../data/local/migrations');
-    const { seedPatientContextIfEmpty } = await import('../../data/local/repository');
+    const { seedPatientContextIfEmpty } =
+      await import('../../data/local/testing/seed-demo-patients');
     const { createReminderRepository } =
       await import('../../data/local/reminders/reminder-repository');
 
