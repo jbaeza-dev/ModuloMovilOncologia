@@ -13,6 +13,7 @@ import type {
 import { resetForegroundNoticesCheck, setForegroundNoticesCheck } from './foreground-notices';
 import type { PatientContextManager } from './patient-context-manager';
 import { devWarn } from '../services/diagnostics/dev-warn';
+import { exactAlarms } from '../services/notifications/exact-alarm-native';
 
 export type ScopedCoordinatorState = {
   patientId: string;
@@ -70,7 +71,10 @@ export function useReminderReconciliation({
   const networkConnectedRef = useRef(false);
 
   const reconcileReminders = useCallback(
-    async (targetPatientId?: string): Promise<CoordinatorResult | undefined> => {
+    async (
+      targetPatientId?: string,
+      options?: { forceReschedule?: boolean },
+    ): Promise<CoordinatorResult | undefined> => {
       const currentId = targetPatientId ?? manager.getPatientId();
       const epoch = manager.getContextEpoch();
       if (!coordinator || !currentId) return undefined;
@@ -112,6 +116,8 @@ export function useReminderReconciliation({
               motivoPendiente: 'cancelacion_regla_previa',
             };
           } else {
+            // Al conceder «Alarmas y recordatorios» se reemplazan las alarmas inexactas.
+            if (options?.forceReschedule) activeAgendaCoordinator()?.requestNativeRefresh();
             // Cancel locally completed occurrences before any potentially slow network request.
             await reconcileCurrent();
             try {
@@ -141,7 +147,9 @@ export function useReminderReconciliation({
                 ]);
           }
         }
-      } else result = await coordinator.reconcile(currentId, stillCurrent);
+      } else if (options?.forceReschedule)
+        result = await coordinator.rescheduleAll(currentId, stillCurrent);
+      else result = await coordinator.reconcile(currentId, stillCurrent);
 
       if (stillCurrent()) {
         setScopedCoordinatorState({
@@ -189,13 +197,15 @@ export function useReminderReconciliation({
   // Reconciliación y reintento de aperturas pendientes al volver a primer plano (AppState active)
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (nextState) => {
-      if (nextState === 'active' && manager.getPatientId()) {
+      if (nextState !== 'active') return;
+      const exactAlarmGranted = exactAlarms.consumeGrant();
+      if (manager.getPatientId()) {
         void manager.processPendingNotificationIntent().catch((err) => {
           devWarn('Error al procesar notificación pendiente al volver a primer plano:', err);
         });
         if (coordinator) {
           void prepareAgenda()
-            .then(() => reconcileReminders())
+            .then(() => reconcileReminders(undefined, { forceReschedule: exactAlarmGranted }))
             .catch(() => undefined);
         }
       }

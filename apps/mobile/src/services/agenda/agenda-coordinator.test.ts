@@ -162,6 +162,18 @@ describe('Push y respaldo local de agenda (lógica; aceptación Android aparte)'
     expect(s.native.alarms.size).toBe(14);
     expect(s.native.pending.size).toBe(14);
   });
+  it('requestNativeRefresh vuelve a programar toda la agenda en el mismo coordinador', async () => {
+    const s = await setup();
+    await s.coordinator.reconcile();
+    // Simula alarmas programadas sin permiso de alarma exacta: se reemplazan al concederlo.
+    s.native.alarms.clear();
+    await s.coordinator.reconcile();
+    expect(s.native.alarms.size).toBe(0);
+    s.coordinator.requestNativeRefresh();
+    expect((await s.coordinator.reconcile()).confirmed).toBe(14);
+    expect(s.native.alarms.size).toBe(14);
+    expect(s.native.pending.size).toBe(14);
+  });
   it('no acredita cobertura por preferencias guardadas si falla el rearme nativo', async () => {
     const s = await setup();
     await s.coordinator.reconcile();

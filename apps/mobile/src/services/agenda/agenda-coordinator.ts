@@ -132,6 +132,13 @@ export class AgendaCoordinator {
     this.keys = [binding.owner, binding.environment, binding.sessionId];
     this.repository = agendaRepository(db, binding, assertContext, now);
   }
+  /**
+   * Hace que la próxima reconciliación vuelva a programar todas las alarmas, aunque Expo ya las
+   * tenga. Se usa al conceder «Alarmas y recordatorios», para reemplazar las inexactas.
+   */
+  requestNativeRefresh() {
+    this.needsNativeRefresh = true;
+  }
   /** Con la app abierta, permite pedir la agenda al servidor al recibir un horario desconocido. */
   setAgendaRefresher(refresher: (() => Promise<unknown>) | null) {
     this.agendaRefresher = refresher;

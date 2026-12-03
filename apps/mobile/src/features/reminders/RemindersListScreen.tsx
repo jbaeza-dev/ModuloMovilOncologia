@@ -24,6 +24,7 @@ import { useAppTheme } from '../../providers/ThemeProvider';
 import { ExpoNotificationAdapter } from '../../services/notifications/expo-notification-adapter';
 import type { NotificationPermissionState } from '../../services/notifications/notification-adapter';
 import type { CoordinatorResult } from '../../services/reminders/notification-coordinator';
+import { ExactAlarmCard } from './ExactAlarmCard';
 import { ReliableNoticesCard } from './ReliableNoticesCard';
 import {
   classifyMeasurementReminderStatus,
@@ -421,6 +422,7 @@ function LegacyRemindersListScreen() {
         </InfoCard>
       ) : null}
 
+      {prefs.enabled ? <ExactAlarmCard /> : null}
       {prefs.enabled ? <ReliableNoticesCard onlyWhenNeeded /> : null}
 
       {/* Incidencias de coordinación / errores */}
