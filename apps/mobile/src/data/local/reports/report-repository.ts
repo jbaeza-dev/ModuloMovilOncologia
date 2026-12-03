@@ -16,9 +16,8 @@ export function createReportRepository(
   nowProvider: () => string = () => new Date().toISOString(),
 ) {
   return {
-    async getReportData(periodDays: 7 | 30 | 90 | 365, customNow?: string): Promise<ReportData> {
-      if (![7, 30, 90, 365].includes(periodDays))
-        throw new Error('Período de reporte no admitido.');
+    async getReportData(periodDays: 7 | 30 | 90, customNow?: string): Promise<ReportData> {
+      if (![7, 30, 90].includes(periodDays)) throw new Error('Período de reporte no admitido.');
       // 1. VALIDACIÓN Y NORMALIZACIÓN ESTRICTA DE NOW A ISO UTC CANÓNICO
       const parsedNow = new Date(customNow ?? nowProvider());
       if (!Number.isFinite(parsedNow.getTime())) {

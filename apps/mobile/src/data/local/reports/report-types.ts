@@ -39,7 +39,7 @@ export interface ReportSummary {
 
 export interface ReportData {
   readonly pacienteId: string;
-  readonly periodDays: 7 | 30 | 90 | 365;
+  readonly periodDays: 7 | 30 | 90;
   readonly generatedAt: string; // ISO 8601 UTC canónico
   readonly timeZone: string; // Zona horaria de referencia
   readonly periodStart: string; // ISO 8601 UTC canónico [ahora - N días]

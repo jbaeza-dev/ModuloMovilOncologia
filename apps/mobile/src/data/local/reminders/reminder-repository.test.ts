@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { migrateDatabase } from '../migrations';
-import { seedPatientContextIfEmpty } from '../repository';
+import { seedPatientContextIfEmpty } from '../testing/seed-demo-patients';
 import { createSqliteTestHarness, patientA, patientB } from '../testing/sqlite-test-harness';
 import { createReminderRepository } from './reminder-repository';
 

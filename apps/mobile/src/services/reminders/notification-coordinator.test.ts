@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import { migrateDatabase } from '../../data/local/migrations';
 import { createReminderRepository } from '../../data/local/reminders/reminder-repository';
-import { seedPatientContextIfEmpty } from '../../data/local/repository';
+import { seedPatientContextIfEmpty } from '../../data/local/testing/seed-demo-patients';
 import {
   createSqliteTestHarness,
   patientA,

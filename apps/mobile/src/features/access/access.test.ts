@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { ingestTermDefinitions } from '../../data/local/consents/consent-ingestion';
 import { listCachedTerms } from '../../data/local/consents/consent-repository';
 import { migrateDatabase } from '../../data/local/migrations';
-import { createPatientRepository, seedPatientContextIfEmpty } from '../../data/local/repository';
+import { createPatientRepository } from '../../data/local/repository';
+import { seedPatientContextIfEmpty } from '../../data/local/testing/seed-demo-patients';
 import {
   createSqliteTestHarness,
   ids,

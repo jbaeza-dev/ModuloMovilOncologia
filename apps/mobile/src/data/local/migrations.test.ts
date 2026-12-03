@@ -8,7 +8,9 @@ import { DESCARGAS_SQL } from './migrations/003_descargas';
 import { FORMULARIOS_SQL, FORMULARIOS_VERSION } from './migrations/004_formularios';
 import { CONTEXTO_CLINICO_SQL } from './migrations/005_contexto_clinico';
 import { CONSENTIMIENTOS_SQL } from './migrations/006_consentimientos';
-import { createPatientRepository, seedPatientContextIfEmpty } from './repository';
+import { createPatientRepository } from './repository';
+import { insertLegacySymptom } from './testing/legacy-symptom';
+import { seedPatientContextIfEmpty } from './testing/seed-demo-patients';
 import {
   createSqliteTestHarness,
   ids,
@@ -57,7 +59,11 @@ describe('migraciones SQLite', () => {
     ).toBe(1);
     const repo1 = createPatientRepository(database, patientA, ids('s1', 'q2'), () => measured);
     await seedLegacyVital(database, patientA, 'v1', 'q1');
-    await repo1.createSymptom('Molestia previa');
+    await insertLegacySymptom(database, patientA, 'Molestia previa', {
+      id: 's1',
+      queueId: 'q2',
+      timestamp: measured,
+    });
 
     // Paso 2: Migrar a versión 2 (contexto de paciente)
     await migrateDatabase(database, [

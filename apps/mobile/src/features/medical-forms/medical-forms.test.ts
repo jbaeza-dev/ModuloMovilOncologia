@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import type { FileStorageAdapter } from '../../data/local/files/file-storage-adapter';
 import { NodeFileStorageAdapter } from '../../data/local/files/node-file-storage-adapter';
 import { migrateDatabase } from '../../data/local/migrations';
-import { seedPatientContextIfEmpty } from '../../data/local/repository';
+import { seedPatientContextIfEmpty } from '../../data/local/testing/seed-demo-patients';
 import type { SqlConnection, SqlValue } from '../../data/local/core/sql';
 import {
   deleteFormDraft,
@@ -19,10 +19,9 @@ import {
 } from './form-draft-storage';
 import { importLegacyDrafts } from './form-legacy-import';
 import { computeSha256 } from '../../utils/crypto';
-import { medicalFormsService } from './medical-form-service';
 import type { MedicalFormDraft } from './medical-form-types';
 import { validateFormAnswers } from './medical-form-validation';
-import { SAMPLE_MEDICAL_FORMS } from './sample-medical-forms';
+import { SAMPLE_MEDICAL_FORMS } from '../../data/local/testing/sample-medical-forms';
 
 const patientA = '11111111-1111-4111-8111-111111111111';
 const patientB = '22222222-2222-4222-8222-222222222222';
@@ -202,29 +201,6 @@ describe('validación de respuestas de cuestionarios médicos', () => {
     expect(result.errors.esas_sintomas_secundarios).toBe(
       'El valor debe ser una lista de opciones.',
     );
-  });
-});
-
-describe('servicio de asignaciones de cuestionarios por paciente', () => {
-  it('provee 2 cuestionarios de muestra para el Paciente A y 1 para el Paciente B', () => {
-    const formsA = medicalFormsService.getAssignedForms(patientA);
-    const formsB = medicalFormsService.getAssignedForms(patientB);
-
-    expect(formsA).toHaveLength(2);
-    expect(formsA.map((f) => f.id)).toEqual(['form-qlq30-muestra', 'form-esas-muestra']);
-
-    expect(formsB).toHaveLength(1);
-    expect(formsB.map((f) => f.id)).toEqual(['form-esas-muestra']);
-  });
-
-  it('permite consultar un formulario asignado específico y rechaza no asignados', () => {
-    const qlqForA = medicalFormsService.getForm(patientA, 'form-qlq30-muestra');
-    expect(qlqForA).not.toBeNull();
-    expect(qlqForA?.id).toBe('form-qlq30-muestra');
-
-    // Paciente B no tiene asignado QLQ-C30
-    const qlqForB = medicalFormsService.getForm(patientB, 'form-qlq30-muestra');
-    expect(qlqForB).toBeNull();
   });
 });
 
