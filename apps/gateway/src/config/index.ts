@@ -115,7 +115,8 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   const authAlgorithm = required('AUTH_ALLOWED_ALGORITHM');
   if (!['HS256', 'RS256', 'ES256'].includes(authAlgorithm))
     throw new ConfigurationError('AUTH_ALLOWED_ALGORITHM');
-  if (appEnv === 'universidad-demo' && authAlgorithm === 'HS256')
+  // HS256 usa una clave compartida con el proveedor de identidad: solo para la copia local (demo).
+  if (appEnv !== 'demo' && authAlgorithm === 'HS256')
     throw new ConfigurationError('AUTH_ALLOWED_ALGORITHM');
   const authVerifyKey = authAlgorithm === 'HS256' ? required('AUTH_VERIFY_KEY') : '';
   if (authAlgorithm === 'HS256' && (Buffer.byteLength(authVerifyKey) < 32 || env.AUTH_JWKS_URL))
@@ -131,7 +132,9 @@ export function readConfig(env: NodeJS.ProcessEnv = process.env): GatewayConfig 
   )
     throw new ConfigurationError('AUTH_JWKS_URL');
   if (authJwksUrl && env.AUTH_VERIFY_KEY) throw new ConfigurationError('AUTH_VERIFY_KEY');
-  const cursorKey = env.GATEWAY_CURSOR_KEY ?? (authAlgorithm === 'HS256' ? authVerifyKey : '');
+  // Fuera de demo los cursores de paginación se firman con una clave propia, nunca con la de HS256.
+  const cursorKey =
+    env.GATEWAY_CURSOR_KEY ?? (appEnv === 'demo' && authAlgorithm === 'HS256' ? authVerifyKey : '');
   if (Buffer.byteLength(cursorKey) < 32) throw new ConfigurationError('GATEWAY_CURSOR_KEY');
   if (required('PUSH_PROVIDER') !== 'expo') throw new ConfigurationError('PUSH_PROVIDER');
   if ((env.AGENDA_TIMEZONE ?? 'America/Santiago') !== 'America/Santiago')
