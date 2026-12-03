@@ -36,6 +36,11 @@ export interface SessionSnapshot {
   consent: ConsentState | null;
   terms: Terms | null;
   uploadAllowed: boolean;
+  /**
+   * Instante en que el paciente revocó su consentimiento desde esta app (A.5, Ley 21.719), o null.
+   * Mientras exista, los envíos clínicos quedan detenidos aunque el servidor conserve la aceptación.
+   */
+  consentRevokedAt?: string | null;
   message: string | null;
   /** Código corto de la última falla «no disponible» (ver `failureCode`); sin datos personales. */
   failureCode?: string | null;

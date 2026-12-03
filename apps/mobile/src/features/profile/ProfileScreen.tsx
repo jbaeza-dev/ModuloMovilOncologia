@@ -185,6 +185,12 @@ export function PreferencesScreen() {
         href="/perfil/consentimientos"
         compact
       />
+      <NavigationCard
+        title="Privacidad y mis datos"
+        description="Revoca tu consentimiento y conoce cómo acceder, corregir o eliminar tus datos."
+        icon="lock"
+        href="/perfil/privacidad"
+      />
       <InfoCard>
         <SectionTitle>Cuenta y seguridad</SectionTitle>
         <BodyText>

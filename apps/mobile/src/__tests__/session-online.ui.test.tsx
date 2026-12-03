@@ -187,6 +187,23 @@ describe('Online consent in the actual screen and session adapter', () => {
     expect(screen.queryByText('2026-10-26T12:00:00Z')).toBeNull();
     expect(screen.getByText(formatDate('2026-10-26T12:00:00Z'))).toBeTruthy();
   });
+  // A.5: una revocación hecha desde la app prevalece sobre la aceptación que conserva el servidor.
+  it('after revoking from the app, does not show the acceptance as confirmed and offers to accept again', async () => {
+    const { session } = await setup();
+    await session.acceptTerms();
+    expect(session.getSnapshot().uploadAllowed).toBe(true);
+    await session.revokeConsent();
+    await render(<OnlineConsentScreen />);
+    expect(
+      await screen.findByText(
+        'Revocaste tu consentimiento desde esta app. Para reanudar los envíos, vuelve a aceptar los términos vigentes.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Tu aceptación de los términos vigentes está confirmada/)).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Acepto y autorizo el tratamiento de mis datos' }),
+    ).toBeTruthy();
+  });
   it('presents a synthetic definition and enables uploads only after C-16 plus fresh C-15', async () => {
     const { session, bodies } = await setup();
     await render(<OnlineConsentScreen />);
