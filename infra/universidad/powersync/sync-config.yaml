@@ -2,6 +2,15 @@
 # Edición 3 (Sync Streams).
 # La autorización se valida contra los datos persistidos en qc_demo_paciente
 # comparando auth.user_id() (el sub del JWT de Supabase Auth) con el auth_subject del paciente activo.
+#
+# SOLO PARA EL DESPLIEGUE UNIVERSITARIO CON EL SIMULADOR. NO USAR CON PACIENTES REALES.
+# qc_demo_paciente es la tabla de pacientes del simulador, que reemplaza al módulo clínico
+# (RadiCare) en esta demostración. Antes de cualquier uso real estas reglas deben reescribirse
+# contra la tabla de pacientes del módulo clínico, cambiando en cada stream la condición
+#   auth.user_id() IN (SELECT auth_subject FROM qc_demo_paciente WHERE estado_cuenta = 'activo')
+# por la equivalente de ese esquema, y validarse con validate-config.mjs dentro de la imagen
+# fijada de PowerSync. Estas reglas solo entregan catálogos (formularios, preguntas y contenido
+# educativo); los registros clínicos suben por la pasarela y no pasan por aquí.
 config:
   edition: 3
 
