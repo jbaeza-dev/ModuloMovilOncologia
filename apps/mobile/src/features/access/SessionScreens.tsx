@@ -1,6 +1,6 @@
 import { View } from 'react-native';
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react';
-import { router } from 'expo-router';
+import { router, type Href } from 'expo-router';
 import { cleanRut, formatRut, validateRut } from '../../utils/rut-chileno';
 import { Screen } from '../../components/Screen';
 import { DateTimePickerField } from '../../components/DateTimePickerField';
@@ -43,18 +43,30 @@ export function useIdentity() {
   );
   return { data, session, snapshot };
 }
+/**
+ * Aviso para Inicio (auditoría ff82035, hallazgo #8). Solo aparece cuando el paciente debe hacer
+ * algo para reanudar los envíos, y su botón lleva a donde se resuelve. Se omiten los estados
+ * pasajeros (renovando, reautenticando), la falta de conexión (los envíos se reanudan solos) y el
+ * tratamiento sin vincular (Inicio ya tiene su propia tarjeta).
+ */
 export function SessionNotice() {
-  const { snapshot, data } = useIdentity();
-  if (!snapshot.user || ['context_ready', 'closing', 'no_identity'].includes(snapshot.state))
-    return null;
+  const { snapshot } = useIdentity();
+  if (!snapshot.user) return null;
+  const action: { label: string; route: Href } | null =
+    snapshot.state === 'expired' || snapshot.state === 'access_denied'
+      ? { label: 'Revisar sesión', route: '/perfil/sesion' }
+      : snapshot.state === 'terms_pending'
+        ? snapshot.consentRevokedAt
+          ? { label: 'Privacidad y mis datos', route: '/perfil/privacidad' }
+          : { label: 'Revisar términos', route: '/perfil/consentimientos' }
+        : snapshot.state === 'profile_incomplete'
+          ? { label: 'Completar mis datos', route: '/perfil/completar' }
+          : null;
+  if (!action) return null;
   return (
     <InfoCard>
-      <BodyText>{snapshot.message ?? 'Comprobando la sesión…'}</BodyText>
-      <VisualButton
-        label="Revisar sesión"
-        secondary
-        onPress={() => router.push(data?.patientId ? '/perfil/sesion' : '/acceso')}
-      />
+      <BodyText>{snapshot.message ?? 'Revisa tu sesión para reanudar los envíos.'}</BodyText>
+      <VisualButton label={action.label} secondary onPress={() => router.push(action.route)} />
     </InfoCard>
   );
 }
