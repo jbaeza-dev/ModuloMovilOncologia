@@ -76,7 +76,7 @@ const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('butto
 
 function mostrarAvisoRnf08() {
   expect(screen.queryAllByText(avisoRnf08).length).toBeGreaterThan(0);
-  expect(screen.queryAllByText(/UKONS Triage Tool v3.*usada con autorización/).length).toBe(1);
+  expect(screen.queryAllByText(/UKONS Triage Tool v3.*Prototipo académico/).length).toBe(1);
 }
 
 async function hastaProblemas() {
