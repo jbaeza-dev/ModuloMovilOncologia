@@ -1,6 +1,6 @@
 /**
  * UKONS Triage Tool, versión 3 (2024), traducida al español para QuimioCare.
- * © P. Jones et al./UKONS. Usada con autorización de UKONS (01-12-2026).
+ * © P. Jones et al./UKONS. Prototipo académico: no consta una licencia escrita de UKONS.
  *
  * Cada problema tiene grados 0 a 4 y cada grado un color exactamente como en el póster:
  * G verde, A ámbar, R rojo. `urgent` marca las celdas que en el original indican llamar al 999
@@ -15,7 +15,7 @@ export type UkonsGrade = 0 | 1 | 2 | 3 | 4;
 export const UKONS_DEFINITION = {
   id: 'ukons-triage-v3-es',
   version: '3.0.0-es.1',
-  source: 'UKONS Triage Tool, versión 3 (2024). © P. Jones et al./UKONS. Usada con autorización.',
+  source: 'UKONS Triage Tool, versión 3 (2024). © P. Jones et al./UKONS.',
 } as const;
 
 export interface UkonsProblem {

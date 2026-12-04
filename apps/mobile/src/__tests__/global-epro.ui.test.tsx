@@ -115,6 +115,13 @@ describe('active global ePRO UI', () => {
     mockRepo.submit.mockResolvedValue(draft.id);
     mockRepo.capture.mockResolvedValue(null);
   });
+  // Auditoría ff82035, hallazgo #13: mismo título y descripción que en Inicio.
+  it('muestra el acceso a la orientación con el mismo título y descripción que Inicio', async () => {
+    await render(<GlobalEproHubScreen />);
+    expect(await screen.findByText('Orientación de síntomas')).toBeTruthy();
+    expect(screen.getByText('Orientación paso a paso basada en UKONS v3')).toBeTruthy();
+    expect(screen.queryByText('Orientación de Síntomas')).toBeNull();
+  });
   it('starts the global definition and routes with a durable draft identity', async () => {
     await render(<GlobalEproHubScreen />);
     const start = await screen.findByRole('button', { name: 'Iniciar seguimiento' });

@@ -165,8 +165,8 @@ export function GlobalEproHubScreen() {
       {feedback ? <Text accessibilityRole="alert">{feedback}</Text> : null}
 
       <NavigationCard
-        title="Orientación de Síntomas"
-        description="Consulta interactiva para evaluar tus síntomas y alertas"
+        title="Orientación de síntomas"
+        description="Orientación paso a paso basada en UKONS v3"
         icon="help-circle"
         href="/orientacion"
         compact

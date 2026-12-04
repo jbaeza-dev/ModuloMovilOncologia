@@ -36,9 +36,20 @@ jest.mock('../features/triage/ukons/ukons-repository', () => {
     }),
   };
 });
+const mockScrollTo = jest.fn();
 jest.mock('../components/Screen', () => ({
-  Screen: ({ children, title }: { children: React.ReactNode; title?: string }) => {
+  Screen: ({
+    children,
+    title,
+    scrollRef,
+  }: {
+    children: React.ReactNode;
+    title?: string;
+    scrollRef?: { current: unknown };
+  }) => {
     const { Text, View } = jest.requireActual<typeof import('react-native')>('react-native');
+    // La pantalla real comparte un ScrollView entre pasos; aquí se registra cómo se desplaza.
+    if (scrollRef) scrollRef.current = { scrollTo: mockScrollTo };
     return (
       <View>
         <Text>{title}</Text>
@@ -84,9 +95,11 @@ const avisoRnf08 = /no entrega diagnósticos y no reemplaza la atención/;
 const press = (name: string | RegExp) => fireEvent.press(screen.getByRole('button', { name }));
 function avisos() {
   expect(screen.queryAllByText(avisoRnf08).length).toBeGreaterThan(0);
-  expect(
-    screen.queryAllByText(/UKONS Triage Tool v3 \(2024\).*usada con autorización/).length,
-  ).toBe(1);
+  expect(screen.queryAllByText(/UKONS Triage Tool v3 \(2024\).*Prototipo académico/).length).toBe(
+    1,
+  );
+  // Auditoría ff82035, hallazgo #7: no se afirma una autorización que no consta por escrito.
+  expect(screen.queryAllByText(/usada con autorización/).length).toBe(0);
 }
 
 async function basics({
@@ -205,6 +218,29 @@ describe('Orientación de síntomas con UKONS v3', () => {
     open.mockRestore();
   });
 
+  // Auditoría ff82035, hallazgo #4: cada paso empieza arriba y la urgencia queda a la vista.
+  it('al cambiar de paso vuelve arriba de la pantalla', async () => {
+    await basics();
+    mockScrollTo.mockClear();
+    await press('Continuar');
+    expect(mockScrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+    mockScrollTo.mockClear();
+    await press('Dolor o presión en el pecho');
+    await press('Continuar');
+    expect(mockScrollTo).toHaveBeenCalledWith({ y: 0, animated: false });
+  });
+  it('al elegir una respuesta de urgencia sube al aviso y lo anuncia a TalkBack', async () => {
+    await basics();
+    await press('Continuar');
+    await press('Dolor o presión en el pecho');
+    await press('Continuar');
+    mockScrollTo.mockClear();
+    await press(/^Dolor o presión en el pecho: Tengo dolor/);
+    expect(mockScrollTo).toHaveBeenCalledWith({ y: 0, animated: true });
+    expect(screen.getByTestId('ukons-urgencia-anuncio').props.accessibilityLiveRegion).toBe(
+      'assertive',
+    );
+  });
   it('fiebre con quimioterapia (37,5 °C) → rojo y vía de neutropenia, sin otros síntomas', async () => {
     await basics({ temperature: '37,5' });
     await press('Continuar');

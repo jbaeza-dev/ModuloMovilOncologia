@@ -435,7 +435,7 @@ export function HomeScreen() {
         />
         <NavigationCard
           title="Orientación de síntomas"
-          description="Evaluación guiada de síntomas según protocolo de triaje"
+          description="Orientación paso a paso basada en UKONS v3"
           icon="help-circle"
           href="/orientacion"
           navigationMethod="push"

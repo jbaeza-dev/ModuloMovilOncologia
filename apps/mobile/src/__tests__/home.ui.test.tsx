@@ -204,6 +204,12 @@ describe('HomeScreen UI tests (Bloque 2)', () => {
     });
   });
 
+  // Auditoría ff82035, hallazgo #13: la tarjeta de acceso describe la orientación UKONS v3.
+  it('describe la orientación de síntomas como basada en UKONS v3', async () => {
+    await render(<HomeScreen />);
+    expect(await screen.findByText('Orientación paso a paso basada en UKONS v3')).toBeTruthy();
+    expect(screen.queryByText(/protocolo de triaje/)).toBeNull();
+  });
   it('shows local ePRO completion without depending on a legacy assignment or claiming server delivery', async () => {
     mockEproHub.mockResolvedValue({
       status: { completed_at: '2026-10-28T01:00:00Z' },

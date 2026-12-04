@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { Linking, View, type ScrollView } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { Screen } from '../../components/Screen';
 import {
@@ -172,6 +172,16 @@ function UkonsTriage() {
     diarrheaPersists,
   ]);
   const live = useMemo(() => (input ? evaluateUkons(input) : null), [input]);
+  // Auditoría ff82035, hallazgo #4: todos los pasos comparten el mismo ScrollView. Al cambiar de
+  // paso se vuelve arriba (título y aviso primero), y si aparece una urgencia se sube al aviso.
+  const scrollRef = useRef<ScrollView | null>(null);
+  useEffect(() => {
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+  }, [step]);
+  const emergencyNow = live?.outcome === 'emergency' && step === 'grades';
+  useEffect(() => {
+    if (emergencyNow) scrollRef.current?.scrollTo({ y: 0, animated: true });
+  }, [emergencyNow]);
   const allGraded = selected.every((id) => grades[id]);
   const needsDiarrheaAnswer = grades.diarrea === 2 && diarrheaPersists === null;
 
@@ -254,12 +264,15 @@ function UkonsTriage() {
   );
   const emergencyBanner =
     live?.outcome === 'emergency' && step !== 'result' ? (
-      <InfoCard testID="ukons-urgencia">
-        <StatusPill variant="danger">Urgencia</StatusPill>
-        <SectionTitle>{UKONS_OUTCOME_TEXT.emergency.title}</SectionTitle>
-        <BodyText>{UKONS_OUTCOME_TEXT.emergency.message}</BodyText>
-        <VisualButton label="Llamar al SAMU 131" onPress={() => void call('tel:131')} />
-      </InfoCard>
+      // TalkBack anuncia el aviso apenas aparece, aunque el foco esté en otra opción.
+      <View testID="ukons-urgencia-anuncio" accessibilityLiveRegion="assertive">
+        <InfoCard testID="ukons-urgencia">
+          <StatusPill variant="danger">Urgencia</StatusPill>
+          <SectionTitle>{UKONS_OUTCOME_TEXT.emergency.title}</SectionTitle>
+          <BodyText>{UKONS_OUTCOME_TEXT.emergency.message}</BodyText>
+          <VisualButton label="Llamar al SAMU 131" onPress={() => void call('tel:131')} />
+        </InfoCard>
+      </View>
     ) : null;
   const chips = (
     question: string,
@@ -288,7 +301,7 @@ function UkonsTriage() {
 
   if (step === 'intro')
     return (
-      <Screen title="Orientación de síntomas" mascotPose="resumen">
+      <Screen scrollRef={scrollRef} title="Orientación de síntomas" mascotPose="resumen">
         {header}
         <InfoCard>
           <SectionTitle>¿Cómo te sientes?</SectionTitle>
@@ -337,7 +350,7 @@ function UkonsTriage() {
         ? 'Escribe la temperatura con un decimal como máximo, entre 30,0 y 45,0 °C.'
         : undefined;
     return (
-      <Screen title="Tu temperatura y tratamiento" mascotPose="resumen">
+      <Screen scrollRef={scrollRef} title="Tu temperatura y tratamiento" mascotPose="resumen">
         {header}
         <InfoCard>
           <SectionTitle>Temperatura</SectionTitle>
@@ -399,7 +412,7 @@ function UkonsTriage() {
 
   if (step === 'problems')
     return (
-      <Screen title="¿Qué te está pasando?" mascotPose="resumen">
+      <Screen scrollRef={scrollRef} title="¿Qué te está pasando?" mascotPose="resumen">
         {header}
         <InfoCard>
           <BodyText>
@@ -439,7 +452,7 @@ function UkonsTriage() {
 
   if (step === 'grades')
     return (
-      <Screen title="¿Cuánto te afecta?" mascotPose="resumen">
+      <Screen scrollRef={scrollRef} title="¿Cuánto te afecta?" mascotPose="resumen">
         {header}
         {emergencyBanner}
         {UKONS_PATIENT_PROBLEMS.filter((p) => selected.includes(p.id)).map((p) => (
@@ -490,7 +503,7 @@ function UkonsTriage() {
   const text = UKONS_OUTCOME_TEXT[result.outcome];
   const neutropenia = result.findings.some((f) => f.note === 'neutropenia');
   return (
-    <Screen title="Qué hacer ahora" mascotPose="resumen">
+    <Screen scrollRef={scrollRef} title="Qué hacer ahora" mascotPose="resumen">
       {header}
       <InfoCard testID="ukons-resultado">
         <StatusPill

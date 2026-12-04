@@ -1,5 +1,5 @@
 /**
- * El profesor descartó el triage anterior (A1–D) el 30-11-2026 y aprobó la herramienta UKONS v3
+ * El triage anterior (A1–D) se descartó el 30-11-2026 y el enfermero guía aprobó la herramienta UKONS v3
  * el 01-12-2026: se eliminan las evaluaciones guardadas con la definición anterior, que eran solo
  * de prueba, y la vía de plan paliativo individual. La tabla de evaluaciones se conserva para las
  * de UKONS, que siguen siendo inmutables.
