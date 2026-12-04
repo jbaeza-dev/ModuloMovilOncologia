@@ -1,5 +1,6 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
+import { Alert } from 'react-native';
 
 import { NavigationCard } from '../../components/NavigationCard';
 import { Screen } from '../../components/Screen';
@@ -16,19 +17,37 @@ import { useIdentity } from '../access/SessionScreens';
  */
 export function PrivacyScreen() {
   const { session, snapshot } = useIdentity();
-  const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const revokedAt = snapshot.consentRevokedAt ?? null;
   // Solo se puede revocar un consentimiento que el servidor confirmó como vigente (auditoría #6).
   const consentInForce = canUpload(snapshot.consent ?? null, snapshot.terms ?? null);
 
+  // Hallazgo del 03-12: una confirmación dentro de la tarjeta permitía revocar con dos toques
+  // accidentales. Como «Cerrar sesión», se confirma en un diálogo aparte.
+  function confirmRevoke() {
+    if (!session || busy) return;
+    Alert.alert(
+      '¿Revocar tu consentimiento?',
+      'Los envíos a tu equipo de salud se detendrán. Tus registros seguirán guardados en este teléfono y podrás seguir usando la app. Para que tu centro de salud también lo registre, avísale a tu equipo.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Revocar',
+          style: 'destructive',
+          onPress: () => {
+            void revoke();
+          },
+        },
+      ],
+    );
+  }
+
   async function revoke() {
     if (!session || busy) return;
     setBusy(true);
     try {
       await session.revokeConsent();
-      setConfirming(false);
       setFeedback(null);
     } catch (e) {
       setFeedback(e instanceof Error ? e.message : 'No se pudo revocar el consentimiento.');
@@ -63,27 +82,6 @@ export function PrivacyScreen() {
               onPress={() => router.push('/perfil/consentimientos')}
             />
           </>
-        ) : confirming ? (
-          <>
-            <BodyText>
-              Si revocas tu consentimiento, los envíos a tu equipo de salud se detendrán. Tus
-              registros seguirán guardados en este teléfono y podrás seguir usando la app. Para que
-              tu centro de salud también lo registre, avísale a tu equipo.
-            </BodyText>
-            <VisualButton
-              label="Sí, revocar"
-              disabled={busy}
-              onPress={() => {
-                void revoke();
-              }}
-            />
-            <VisualButton
-              label="Cancelar"
-              secondary
-              disabled={busy}
-              onPress={() => setConfirming(false)}
-            />
-          </>
         ) : !consentInForce ? (
           <>
             <BodyText>
@@ -105,8 +103,8 @@ export function PrivacyScreen() {
             <VisualButton
               label="Revocar mi consentimiento"
               secondary
-              disabled={!session}
-              onPress={() => setConfirming(true)}
+              disabled={!session || busy}
+              onPress={confirmRevoke}
             />
           </>
         )}

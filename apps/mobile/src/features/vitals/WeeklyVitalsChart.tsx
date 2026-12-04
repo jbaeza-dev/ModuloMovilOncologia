@@ -7,7 +7,11 @@ import type { VitalWithSyncRecord } from '../../data/local/repository';
 import { useAppTheme } from '../../providers/ThemeProvider';
 import { theme } from '../../theme';
 import { getCivilPartsInTimeZone } from '../../services/reminders/reminder-status';
-import { TEMPERATURE_ALERT_HIGH_C, isTemperatureAlert } from './vitals-formatters';
+import {
+  TEMPERATURE_ALERT_HIGH_C,
+  formatTemperature,
+  isTemperatureAlert,
+} from './vitals-formatters';
 
 export type VitalsMetric = 'bp' | 'temp' | 'pulse' | 'sat' | 'pain';
 
@@ -45,7 +49,7 @@ const METRIC_CONFIGS: Record<
   temp: {
     title: 'Temperatura (°C)',
     unit: '°C',
-    axisScale: 'Escala: 35.0 °C a 39.0 °C',
+    axisScale: 'Escala: 35,0 a 39,0 °C',
     minVal: 35.0,
     maxVal: 39.0,
   },
@@ -191,7 +195,7 @@ export function formatBarTopLabel(
   }
   if (currentMetric === 'temp') {
     if (stats.value == null) return null;
-    return `${prefix}${stats.value}°`;
+    return `${prefix}${formatTemperature(stats.value)}°`;
   }
   if (currentMetric === 'pulse') {
     if (stats.value == null) return null;
@@ -340,7 +344,10 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
     ...baseline,
     minVal,
     maxVal,
-    axisScale: `Escala: ${minVal} a ${maxVal} ${baseline.unit}`,
+    axisScale:
+      metric === 'temp'
+        ? `Escala: ${formatTemperature(minVal)} a ${formatTemperature(maxVal)} °C`
+        : `Escala: ${minVal} a ${maxVal} ${baseline.unit}`,
   };
 
   const heightFor = (value: number | null | undefined) => {
@@ -466,6 +473,11 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
                 Requiere orientación (≥ 37,5 °C o &lt; 36,0 °C)
               </Text>
             </View>
+            {/* Auditoría ff82035, hallazgo #12: el límite va en la leyenda para no tapar un punto. */}
+            <View style={styles.legendItem}>
+              <View style={[styles.legendAlertLine, { borderColor: FEVER }]} />
+              <Text style={styles.legendLabel}>Límite de alerta: 37,5 °C (línea punteada)</Text>
+            </View>
           </>
         ) : (
           <View style={styles.legendItem}>
@@ -497,9 +509,7 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
                 styles.referenceLine,
                 { top: yFor(heightFor(TEMPERATURE_ALERT_HIGH_C)), borderColor: FEVER },
               ]}
-            >
-              <Text style={[styles.referenceLineLabel, { color: FEVER }]}>37,5 °C</Text>
-            </View>
+            ></View>
           ) : null}
           {chartWidth > 0
             ? series.map((serie) => (
@@ -648,7 +658,7 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
             if (metric === 'bp') {
               valText = `${r.presion_sistolica ?? '--'} / ${r.presion_diastolica ?? '--'} mmHg`;
             } else if (metric === 'temp') {
-              valText = r.temperatura != null ? `${r.temperatura} °C` : '--';
+              valText = r.temperatura != null ? `${formatTemperature(r.temperatura)} °C` : '--';
             } else if (metric === 'pulse') {
               valText = r.pulso != null ? `${r.pulso} lpm` : '--';
             } else if (metric === 'sat') {
@@ -702,7 +712,10 @@ export function WeeklyVitalsChart({ records }: WeeklyVitalsChartProps) {
               if (metric === 'bp') {
                 tableVal = `${row.presion_sistolica ?? '--'} / ${row.presion_diastolica ?? '--'} mmHg`;
               } else if (metric === 'temp') {
-                tableVal = row.temperatura != null ? `${row.temperatura} °C` : 'Sin registro';
+                tableVal =
+                  row.temperatura != null
+                    ? `${formatTemperature(row.temperatura)} °C`
+                    : 'Sin registro';
               } else if (metric === 'pulse') {
                 tableVal = row.pulso != null ? `${row.pulso} lpm` : 'Sin registro';
               } else if (metric === 'sat') {
@@ -839,10 +852,10 @@ function createStyles(colors: ReturnType<typeof useAppTheme>['theme']['colors'])
       justifyContent: 'flex-end',
       paddingRight: 2,
     },
-    referenceLineLabel: {
-      fontSize: 10,
-      fontWeight: '700',
-      marginTop: -15,
+    legendAlertLine: {
+      width: 16,
+      borderTopWidth: 2,
+      borderStyle: 'dashed',
     },
     dot: {
       position: 'absolute',

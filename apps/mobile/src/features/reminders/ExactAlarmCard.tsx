@@ -38,7 +38,8 @@ export function ExactAlarmCard({
         label="Permitir alarmas exactas"
         secondary
         onPress={() => {
-          void service.openSettings();
+          // Si el sistema no puede abrir los ajustes, la tarjeta sigue visible para reintentar.
+          service.openSettings().catch(() => undefined);
         }}
       />
     </InfoCard>

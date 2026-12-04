@@ -205,6 +205,8 @@ export function SharedAgendaScreen() {
         disabled={busy || !agenda}
         onPress={() => router.push('/recordatorios/editar')}
       />
+      {/* Auditoría ff82035, hallazgo #11: antes de la lista, para que se vea con muchos horarios. */}
+      {rules.some((rule) => rule.activo) && !deviceBlocked ? <ExactAlarmCard /> : null}
       {!rules.length && <BodyText>No tienes horarios confirmados.</BodyText>}
       {rules.map((rule) => {
         const isPaused = !rule.activo;
@@ -394,10 +396,7 @@ export function SharedAgendaScreen() {
         />
       </InfoCard>
       {rules.some((rule) => rule.activo) && !deviceBlocked ? (
-        <>
-          <ExactAlarmCard />
-          <ReliableNoticesCard onlyWhenNeeded />
-        </>
+        <ReliableNoticesCard onlyWhenNeeded />
       ) : null}
     </Screen>
   );

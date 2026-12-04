@@ -108,7 +108,7 @@ describe('Weekly Vitals Chart UI (Etapa 8)', () => {
     await fireEvent.press(tempTab);
 
     expect(screen.getByText('Temperatura (°C)')).toBeTruthy();
-    expect(screen.getByText(/Escala: 35 a 39 °C/)).toBeTruthy();
+    expect(screen.getByText('Escala: 35,0 a 39,0 °C')).toBeTruthy();
     expect(announceSpy).toHaveBeenCalledWith('Métrica cambiada a Temperatura (°C).');
 
     // Cambiar a Pulso
@@ -131,6 +131,16 @@ describe('Weekly Vitals Chart UI (Etapa 8)', () => {
     expect(screen.getByText('Requiere orientación (≥ 37,5 °C o < 36,0 °C)')).toBeTruthy();
     expect(screen.queryByText(/37\.3/)).toBeNull();
     expect(screen.queryByText(/38\.0/)).toBeNull();
+  });
+
+  // Auditoría ff82035, hallazgo #12: coma decimal y límite de alerta en la leyenda.
+  it('usa coma decimal en la temperatura y muestra el límite de alerta en la leyenda', async () => {
+    await render(<WeeklyVitalsChart records={mockRecords} />);
+    await fireEvent.press(screen.getByRole('tab', { name: 'Ver gráfica de Temperatura' }));
+    expect(screen.getByText('Límite de alerta: 37,5 °C (línea punteada)')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Ver tabla de valores accesible' }));
+    expect(screen.getByText('37,2 °C')).toBeTruthy();
+    expect(screen.queryByText('37.2 °C')).toBeNull();
   });
 
   it('despliega la tabla accesible TalkBack con los 7 días y valores exactos', async () => {

@@ -90,4 +90,27 @@ describe('Tarjeta de alarmas exactas («Alarmas y recordatorios»)', () => {
     });
     expect(screen.queryByText('Para que tus avisos suenen a la hora exacta')).toBeNull();
   });
+
+  // Auditoría ff82035, hallazgo #11: si no se pueden abrir los ajustes, no queda un error sin manejar.
+  it('si abrir los ajustes falla, la tarjeta sigue visible y no deja un error sin manejar', async () => {
+    setOS('android');
+    const unhandled = jest.fn();
+    process.on('unhandledRejection', unhandled);
+    try {
+      const service = fakeService(false);
+      service.openSettings = jest.fn(async () => {
+        throw new Error('sin pantalla de alarmas');
+      });
+      await render(<ExactAlarmCard service={service} />);
+      await act(async () => {
+        fireEvent.press(screen.getByRole('button', { name: /Permitir alarmas exactas/ }));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(service.openSettings).toHaveBeenCalledTimes(1);
+      expect(unhandled).not.toHaveBeenCalled();
+      expect(screen.getByText('Para que tus avisos suenen a la hora exacta')).toBeTruthy();
+    } finally {
+      process.off('unhandledRejection', unhandled);
+    }
+  });
 });

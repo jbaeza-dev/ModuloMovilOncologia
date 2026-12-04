@@ -1,6 +1,7 @@
 package cl.ubiobio.quimiocare.exactalarm
 
 import android.app.AlarmManager
+import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,10 +34,22 @@ class ExactAlarmModule : Module() {
 
     AsyncFunction("openExactAlarmSettings") {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
-          .setData(Uri.parse("package:" + context.packageName))
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        context.startActivity(intent)
+        val packageUri = Uri.parse("package:" + context.packageName)
+        try {
+          context.startActivity(
+            Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM)
+              .setData(packageUri)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        } catch (e: ActivityNotFoundException) {
+          // Algunas capas de fabricante no tienen «Alarmas y recordatorios»: se abren los ajustes
+          // de la app, desde donde el paciente puede concederlo (auditoría ff82035, hallazgo #11).
+          context.startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+              .setData(packageUri)
+              .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+          )
+        }
       }
       null
     }

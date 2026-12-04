@@ -1,6 +1,7 @@
 /// <reference types="jest" />
 import React from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Alert, type AlertButton } from 'react-native';
 
 type Snapshot = {
   state: string;
@@ -95,26 +96,45 @@ describe('Privacidad y mis datos (A.5, Ley 21.719)', () => {
     expect(mockPush).toHaveBeenCalledWith('/perfil/equipo');
   });
 
-  it('pide confirmar antes de revocar y no revoca si el paciente cancela', async () => {
-    await render(<PrivacyScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Revocar mi consentimiento' }));
-    expect(screen.getByText(/los envíos a tu equipo de salud se detendrán/i)).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
-    expect(fakeSession.revokeConsent).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: 'Sí, revocar' })).toBeNull();
+  // Hallazgo del 03-12: la confirmación en la misma tarjeta permitía revocar con dos toques accidentales.
+  it('pide confirmar en un diálogo y no revoca al tocar el botón ni al cancelar', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    try {
+      await render(<PrivacyScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Revocar mi consentimiento' }));
+      expect(fakeSession.revokeConsent).not.toHaveBeenCalled();
+      expect(alert).toHaveBeenCalledTimes(1);
+      const [title, message, buttons] = alert.mock.calls[0]!;
+      expect(title).toBe('¿Revocar tu consentimiento?');
+      expect(message).toMatch(/los envíos a tu equipo de salud se detendrán/i);
+      const cancel = (buttons as AlertButton[]).find((b) => b.text === 'Cancelar');
+      expect(cancel?.style).toBe('cancel');
+      cancel?.onPress?.();
+      expect(fakeSession.revokeConsent).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Sí, revocar' })).toBeNull();
+    } finally {
+      alert.mockRestore();
+    }
   });
 
-  it('al confirmar revoca y ofrece volver a aceptar los términos', async () => {
-    await render(<PrivacyScreen />);
-    await fireEvent.press(screen.getByRole('button', { name: 'Revocar mi consentimiento' }));
-    await act(async () => {
-      fireEvent.press(screen.getByRole('button', { name: 'Sí, revocar' }));
-    });
-    expect(fakeSession.revokeConsent).toHaveBeenCalledTimes(1);
-    expect(screen.getByText(/Revocaste tu consentimiento el/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Revocar mi consentimiento' })).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Volver a aceptar los términos' }));
-    expect(mockPush).toHaveBeenCalledWith('/perfil/consentimientos');
+  it('al confirmar en el diálogo revoca y ofrece volver a aceptar los términos', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    try {
+      await render(<PrivacyScreen />);
+      await fireEvent.press(screen.getByRole('button', { name: 'Revocar mi consentimiento' }));
+      const buttons = alert.mock.calls[0]![2] as AlertButton[];
+      const confirm = buttons.find((b) => b.text === 'Revocar');
+      expect(confirm?.style).toBe('destructive');
+      await act(async () => {
+        confirm?.onPress?.();
+      });
+      expect(fakeSession.revokeConsent).toHaveBeenCalledTimes(1);
+      expect(screen.getByText(/Revocaste tu consentimiento el/)).toBeTruthy();
+      await fireEvent.press(screen.getByRole('button', { name: 'Volver a aceptar los términos' }));
+      expect(mockPush).toHaveBeenCalledWith('/perfil/consentimientos');
+    } finally {
+      alert.mockRestore();
+    }
   });
 
   // Auditoría ff82035, hallazgo #6: no se ofrece revocar un consentimiento no otorgado o sin verificar.
