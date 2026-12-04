@@ -328,6 +328,48 @@ describe('Profile y Reports UI (Bloque 5)', () => {
       announceSpy.mockRestore();
     });
 
+    // Auditoría ff82035, hallazgo #3: los seguimientos ePRO también permiten generar el reporte.
+    it('con solo seguimientos ePRO en el período permite generar el reporte y los cuenta en el resumen', async () => {
+      mockRepository.reports.getReportData.mockResolvedValue({
+        ...mockReportData,
+        summary: { ...mockReportData.summary, vitalsCount: 0, symptomsCount: 0, avgPain: null },
+        epro: [{ id: 'epro-1' }, { id: 'epro-2' }],
+      });
+      mockGetPatientReportList.mockResolvedValueOnce([]);
+      try {
+        await render(<ReportsScreen />);
+        await waitFor(() => expect(screen.getByText('Generar y abrir PDF')).toBeTruthy());
+        expect(screen.queryByText(/Para generar un reporte se requiere/)).toBeNull();
+        expect(
+          screen.getByRole('button', { name: 'Generar y abrir PDF' }).props.accessibilityState
+            .disabled,
+        ).toBe(false);
+        await fireEvent.press(screen.getByRole('button', { name: 'Ver resumen del período' }));
+        expect(screen.getByText('Seguimientos ePRO registrados')).toBeTruthy();
+        expect(screen.getByText('2 seguimientos')).toBeTruthy();
+      } finally {
+        mockRepository.reports.getReportData.mockResolvedValue(mockReportData);
+      }
+    });
+
+    it('sin signos vitales ni seguimientos en el período explica que no hay datos', async () => {
+      mockRepository.reports.getReportData.mockResolvedValue({
+        ...mockReportData,
+        summary: { ...mockReportData.summary, vitalsCount: 0, symptomsCount: 0, avgPain: null },
+        epro: [],
+      });
+      try {
+        await render(<ReportsScreen />);
+        expect(
+          await screen.findByText(
+            'No hay signos vitales ni seguimientos registrados en los últimos 30 días. Para generar un reporte se requiere al menos un registro de signos vitales o un seguimiento.',
+          ),
+        ).toBeTruthy();
+      } finally {
+        mockRepository.reports.getReportData.mockResolvedValue(mockReportData);
+      }
+    });
+
     it('solicita confirmación antes de eliminar un reporte y no realiza E/S si se cancela', async () => {
       const alertSpy = jest.spyOn(Alert, 'alert');
 
