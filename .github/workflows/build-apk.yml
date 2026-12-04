@@ -107,15 +107,29 @@ jobs:
         run: |
           echo "Perfil Android: ${ANDROID_ABI_PROFILE}; arquitecturas: ${REACT_NATIVE_ARCHITECTURES}; APP_ENV: ${EXPO_PUBLIC_APP_ENV}"
           chmod +x gradlew
-          ./gradlew assembleRelease \
-            --no-daemon \
-            --console=plain \
-            --max-workers=2 \
-            -PreactNativeArchitectures="${REACT_NATIVE_ARCHITECTURES}" \
-            -PEXPO_PUBLIC_DEMO_MODE=${EXPO_PUBLIC_DEMO_MODE} \
-            -x lint \
-            -x lintVitalAnalyzeRelease \
-            -x test
+          build() {
+            ./gradlew assembleRelease \
+              --no-daemon \
+              --console=plain \
+              --max-workers=2 \
+              -PreactNativeArchitectures="${REACT_NATIVE_ARCHITECTURES}" \
+              -PEXPO_PUBLIC_DEMO_MODE=${EXPO_PUBLIC_DEMO_MODE} \
+              -x lint \
+              -x lintVitalAnalyzeRelease \
+              -x test 2>&1 | tee gradle-build.log
+            return "${PIPESTATUS[0]}"
+          }
+          # Una falla de red al bajar dependencias o plugins (03-12-2026: foojay-resolver-convention)
+          # se reintenta una vez; un error de compilación real falla de inmediato.
+          if ! build; then
+            if grep -qE 'Could not resolve|was not found in any of the following sources|Could not GET|Read timed out|Connection reset' gradle-build.log; then
+              echo "::warning::Falla de red de Gradle al resolver dependencias; se reintenta una vez en 30 s."
+              sleep 30
+              build
+            else
+              exit 1
+            fi
+          fi
 
       - name: Subir APK compilado
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
