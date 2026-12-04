@@ -109,11 +109,9 @@ export function createPatientRepository(
 ) {
   if (!patientId) throw new Error('Selecciona un paciente de prueba.');
 
-  const formRepo = createFormRepository(database, patientId, newId, now, clinicalHook);
   const reportRepo = createReportRepository(database, patientId, now);
 
   return {
-    ...formRepo,
     replicatedCatalog: createCatalogRepository(database),
     async createVitals(input: VitalValues): Promise<string> {
       const values = normalizeVitalValues(input);

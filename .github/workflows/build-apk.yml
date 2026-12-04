@@ -13,6 +13,7 @@ on:
       - 'packages/**'
       - '.github/workflows/build-apk.yml'
       - 'pnpm-lock.yaml'
+      - 'vendor/**'
       - 'scripts/configure-apk.mjs'
   workflow_dispatch:
     inputs:
