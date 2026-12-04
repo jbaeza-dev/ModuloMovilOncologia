@@ -49,6 +49,14 @@ jest.mock('expo-router/react-navigation', () => ({
 jest.mock('expo-crypto', () => ({ randomUUID: () => '99999999-9999-4999-8999-999999999999' }));
 jest.mock('../services/session/native-session', () => ({ registerNativePush: jest.fn() }));
 jest.mock('../providers/LocalDataProvider', () => ({ useLocalData: () => mockData }));
+let mockExactAllowed = true;
+jest.mock('../services/notifications/exact-alarm-native', () => ({
+  exactAlarms: {
+    allowed: () => mockExactAllowed,
+    openSettings: async () => undefined,
+    consumeGrant: () => false,
+  },
+}));
 let mockDay = '2026-11-23';
 jest.mock('../hooks/use-civil-day', () => ({ useCivilDay: () => mockDay }));
 const rule: GatewayRecordatorio = {
@@ -218,6 +226,29 @@ describe('Agenda compartida: interfaz confirmada', () => {
     expect(screen.getByText(/64 avisos programados/)).toBeTruthy();
     expect(screen.getByText(/48 avisos fuera/)).toBeTruthy();
     expect(screen.getByText(/no registran una toma/)).toBeTruthy();
+  });
+  // Auditoría ff82035, hallazgo #11: la tarjeta de alarmas exactas va antes de la lista de horarios.
+  it('sin alarmas exactas muestra la tarjeta antes de la lista de horarios', async () => {
+    const { Platform } = jest.requireActual<typeof import('react-native')>('react-native');
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
+    mockExactAllowed = false;
+    try {
+      await render(
+        <ThemeProvider>
+          <SharedAgendaScreen />
+        </ThemeProvider>,
+      );
+      await waitFor(() => expect(screen.getByText('Mi registro diario')).toBeTruthy());
+      // Los textos en el orden en que aparecen en pantalla.
+      const texts = screen.queryAllByText(/./).map((node) => [node.props.children].flat().join(''));
+      const card = texts.indexOf('Para que tus avisos suenen a la hora exacta');
+      expect(card).toBeGreaterThan(-1);
+      expect(card).toBeLessThan(texts.indexOf('Mi registro diario'));
+    } finally {
+      mockExactAllowed = true;
+      Object.defineProperty(Platform, 'OS', { configurable: true, get: () => os });
+    }
   });
   it('sin permiso de notificaciones muestra un aviso visible que abre los Ajustes de Android', async () => {
     mockPermission = false;
