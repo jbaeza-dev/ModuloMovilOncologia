@@ -10,16 +10,16 @@ El flujo de bienvenida guía automáticamente al usuario nuevo al inicio tras ac
 
 ## Estructura
 
-| Ruta                  | Responsabilidad                                                                                                |
-| --------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `apps/mobile/`        | Expo, React Native y TypeScript; rutas finas y funcionalidades separadas                                       |
-| `apps/simulator/`     | 16 operaciones clínicas, una IA determinista y seis helpers demo, con PostgreSQL                               |
-| `packages/contracts/` | OpenAPI originales preservados, tipos, validación de fronteras y ediciones propias identificadas               |
-| `infra/demo/`         | Contenedores, origen y almacenamiento persistente, migraciones/semillas y configuración privada local          |
-| `infra/powersync/`    | Servicio fijado y reglas de réplica autorizada                                                                 |
-| `apps/gateway/`       | Gateway operativo con autenticación y asociaciones de dispositivos; agenda y asistente se completan en su plan |
+| Ruta                  | Responsabilidad                                                                                       |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| `apps/mobile/`        | Expo, React Native y TypeScript; rutas finas y funcionalidades separadas                              |
+| `apps/simulator/`     | 16 operaciones clínicas, una IA determinista y seis helpers demo, con PostgreSQL                      |
+| `packages/contracts/` | OpenAPI originales preservados, tipos, validación de fronteras y ediciones propias identificadas      |
+| `infra/demo/`         | Contenedores, origen y almacenamiento persistente, migraciones/semillas y configuración privada local |
+| `infra/powersync/`    | Servicio fijado y reglas de réplica autorizada                                                        |
+| `apps/gateway/`       | Gateway operativo: autenticación, dispositivos, agenda compartida y asistente                         |
 
-La biblioteca permite descargar imágenes PNG/JPEG con verificación de integridad y consultar videos de YouTube solo online. No ofrece PDF educativos. Los reportes PDF/XLSX son una función diferente y se conservan. El catálogo CUIDAQUIMIO corresponde a las 42 infografías publicadas en el servidor universitario el 02-11-2026 (mismo contenido del sitio revisado el 28-10-2026, exportado de nuevo en PNG) y sus 44 videos, con sus fuentes y textos accesibles. La sección Podcast enlaza los cuatro audios originales de Google Drive, solo online y en orden pedagógico; no descarga ni almacena audio.
+La biblioteca permite descargar imágenes PNG/JPEG con verificación de integridad y consultar videos de YouTube solo online. No ofrece PDF educativos. Los reportes PDF/XLSX son una función diferente y se conservan. El catálogo CUIDAQUIMIO corresponde a las 42 infografías publicadas en el servidor el 02-11-2026 (mismo contenido del sitio revisado el 28-10-2026, exportado de nuevo en PNG) y sus 44 videos, con sus fuentes y textos accesibles. La sección Podcast enlaza los cuatro audios originales de Google Drive, solo online y en orden pedagógico; no descarga ni almacena audio.
 
 ## Requisitos
 
