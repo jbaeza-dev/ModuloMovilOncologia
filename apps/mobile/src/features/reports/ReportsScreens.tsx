@@ -180,8 +180,11 @@ export function ReportsScreen() {
     (r) => r.periodDays === days && r.format === selectedFormat,
   );
 
+  // Los seguimientos ePRO también van en el reporte (auditoría ff82035, hallazgo #3).
+  const eproCount = reportData?.epro?.length ?? 0;
   const hasClinicalData =
-    reportData && (reportData.summary.vitalsCount > 0 || reportData.summary.symptomsCount > 0);
+    reportData &&
+    (reportData.summary.vitalsCount > 0 || reportData.summary.symptomsCount > 0 || eproCount > 0);
 
   async function handleGenerateAndOpen() {
     if (!repository || !patientId || saving || !reportData || !hasClinicalData) return;
@@ -199,7 +202,11 @@ export function ReportsScreen() {
         // 1. Etapa de datos: Capturar instantánea fresca al momento de confirmar
         failedStage = 'datos';
         const freshData = await repository.reports.getReportData(targetDays);
-        if (freshData.summary.vitalsCount === 0 && freshData.summary.symptomsCount === 0) {
+        if (
+          freshData.summary.vitalsCount === 0 &&
+          freshData.summary.symptomsCount === 0 &&
+          (freshData.epro?.length ?? 0) === 0
+        ) {
           throw new Error('No hay registros clínicos en el período para generar el reporte.');
         }
 
@@ -522,6 +529,14 @@ export function ReportsScreen() {
                 }
               />
               <DetailRow
+                label="Seguimientos ePRO registrados"
+                value={
+                  loadingData
+                    ? 'Calculando…'
+                    : `${eproCount} ${eproCount === 1 ? 'seguimiento' : 'seguimientos'}`
+                }
+              />
+              <DetailRow
                 label="Dolor ENA prom."
                 value={
                   loadingData
@@ -565,9 +580,9 @@ export function ReportsScreen() {
           {!loadingData && !hasClinicalData ? (
             <InfoCard>
               <BodyText>
-                No hay signos vitales ni síntomas registrados para este paciente en los últimos{' '}
-                {days} días. Para generar un reporte se requiere al menos un registro de signo vital
-                o síntoma.
+                No hay signos vitales ni seguimientos registrados en los últimos {days} días. Para
+                generar un reporte se requiere al menos un registro de signos vitales o un
+                seguimiento.
               </BodyText>
               <VisualButton
                 label="Registrar signos vitales"
