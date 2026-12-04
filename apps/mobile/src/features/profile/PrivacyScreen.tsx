@@ -5,6 +5,7 @@ import { NavigationCard } from '../../components/NavigationCard';
 import { Screen } from '../../components/Screen';
 import { BodyText, InfoCard, SectionTitle, VisualButton } from '../../components/Visual';
 import { formatDate } from '../../data/local/repository';
+import { canUpload } from '../../services/session/response-checks';
 import { useIdentity } from '../access/SessionScreens';
 
 /**
@@ -19,6 +20,8 @@ export function PrivacyScreen() {
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
   const revokedAt = snapshot.consentRevokedAt ?? null;
+  // Solo se puede revocar un consentimiento que el servidor confirmó como vigente (auditoría #6).
+  const consentInForce = canUpload(snapshot.consent ?? null, snapshot.terms ?? null);
 
   async function revoke() {
     if (!session || busy) return;
@@ -79,6 +82,18 @@ export function PrivacyScreen() {
               secondary
               disabled={busy}
               onPress={() => setConfirming(false)}
+            />
+          </>
+        ) : !consentInForce ? (
+          <>
+            <BodyText>
+              Aún no has aceptado los términos vigentes, o no pudimos verificarlo porque no hay
+              conexión. Revisa los términos para ver el estado de tu consentimiento.
+            </BodyText>
+            <VisualButton
+              label="Revisar términos y consentimiento"
+              secondary
+              onPress={() => router.push('/perfil/consentimientos')}
             />
           </>
         ) : (

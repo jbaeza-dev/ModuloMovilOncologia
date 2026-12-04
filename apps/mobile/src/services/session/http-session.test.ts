@@ -655,6 +655,54 @@ describe('Revocación del consentimiento desde la app (A.5, Ley 21.719)', () => 
     expect(h.session.getSnapshot().consentRevokedAt).toEqual(expect.any(String));
     expect(h.session.getSnapshot().uploadAllowed).toBe(false);
   });
+  // Auditoría ff82035, hallazgo #1: sin red, la marca local debe leerse igual al reiniciar.
+  it('al reiniciar sin servidor conserva la revocación en el estado', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    const at = h.session.getSnapshot().consentRevokedAt;
+    const restarted = harness(h.vault);
+    restarted.setProfile(503);
+    await restarted.session.restore();
+    expect(restarted.session.getSnapshot().consentRevokedAt).toBe(at);
+    expect(restarted.session.getSnapshot().uploadAllowed).toBe(false);
+  });
+  // Hallazgo #2: renovar un token vencido no debe devolver el estado a context_ready.
+  it('tras renovar un token vencido no vuelve a mostrar el contexto listo', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    h.setExpired();
+    h.setRefresh(401);
+    await h.session.refreshIdentity().catch(() => undefined);
+    expect(h.session.getState()).toBe('expired');
+    const states: string[] = [];
+    const unsubscribe = h.session.subscribe(() => states.push(h.session.getState()));
+    h.setRefresh(200);
+    await h.session.refreshIdentity();
+    unsubscribe();
+    expect(states).not.toContain('context_ready');
+    expect(h.session.getState()).toBe('terms_pending');
+    expect(h.session.getSnapshot().uploadAllowed).toBe(false);
+  });
+  // Hallazgo #5: otra cuenta no hereda la marca aunque falle antes de consultar el consentimiento.
+  it('al entrar con otra cuenta que falla antes del consentimiento no hereda la revocación', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    h.setProfile(503);
+    await login(h, 1);
+    expect(h.session.getSnapshot().consentRevokedAt).toBeNull();
+  });
+  // Hallazgo #10: con la revocación local no hace falta consultar al servidor.
+  it('credentialsForSync rechaza sin llamadas HTTP cuando hay revocación local', async () => {
+    const h = harness();
+    await login(h);
+    await h.session.revokeConsent();
+    const before = h.calls.length;
+    await expect(h.session.credentialsForSync()).rejects.toMatchObject({ kind: 'denied' });
+    expect(h.calls.length).toBe(before);
+  });
   it('la revocación es de la cuenta que la hizo', async () => {
     const h = harness();
     await login(h);
