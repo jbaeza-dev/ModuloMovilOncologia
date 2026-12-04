@@ -1,7 +1,7 @@
 # @modulo-movil-oncologia/mobile
 
 Aplicación Android **QuimioCare** para acompañar a pacientes en quimioterapia (protocolo de
-demostración mFOLFOX6, cáncer de colon, eviQ 637). Está hecha con Expo SDK 57, React Native 0.86,
+demostración mFOLFOX6, cáncer de colon, eviQ 637). Está hecha con Expo SDK 57, React Native 0.86.3,
 React 19 y TypeScript, y funciona sin conexión: guarda todo primero en el teléfono y sincroniza
 cuando hay red.
 
@@ -15,13 +15,14 @@ La historia de cada incremento, con sus escenarios de aceptación de ese momento
 | Acceso y consentimiento | Google con OAuth 2.0 + PKCE (Supabase), términos versionados y RUT.                                                                   |
 | Signos vitales          | Registro validado (temperatura, presión, pulso, SatO2, dolor ENA obligatorio), historial por día y gráfico semanal.                   |
 | Seguimiento ePRO        | Formularios versionados con preguntas condicionales, borradores locales y envío al servidor.                                          |
-| Orientación de síntomas | UKONS Triage Tool v3 (2024), traducida y autorizada: temperatura, problemas y grado; resultado verde, ámbar, rojo o SAMU 131.         |
+| Orientación de síntomas | Basada en la UKONS Triage Tool v3 (2024), prototipo académico: temperatura, problemas y grado; verde, ámbar, rojo o SAMU 131.         |
 | Educación               | 42 infografías verificadas por SHA-256, 44 videos de YouTube y 4 podcasts (CUIDAQUIMIO).                                              |
 | Reportes                | PDF (expo-print) y Excel (SheetJS) de 7, 30 o 90 días, cifrados en el teléfono. Identifican al paciente con nombre y RUT (ver abajo). |
-| Recordatorios y agenda  | Recordatorios locales y agenda compartida con el gateway: push a la hora y respaldo local 30 s después.                               |
+| Recordatorios y agenda  | Recordatorios locales y agenda compartida con el gateway: push a la hora y respaldo local exacto 30 s después.                        |
 | Medicamentos del día    | Confirmación de tomas (tomada u omitida) con historial de correcciones.                                                               |
 | Asistente               | Consultas vía gateway, 15 s de límite, 2.000 caracteres, aviso permanente de que no reemplaza al equipo médico.                       |
 | Perfil y preferencias   | Tratamiento, equipo tratante, código de vinculación, dispositivos, almacenamiento, 4 paletas accesibles y guía de ahorro de batería.  |
+| Privacidad y mis datos  | Revocar el consentimiento (detiene los envíos) y cómo acceder, corregir o eliminar los datos (Ley 21.719).                            |
 
 ## Arquitectura
 
@@ -39,8 +40,8 @@ Las dependencias van solo hacia abajo: `data/` no conoce React, por eso la lógi
 prueban en Node.
 
 - **Una base SQLite cifrada por cuenta y entorno** (`data/sync/native-runtime.ts`): la abre el SDK
-  de PowerSync con SQLCipher y una clave AES-256 guardada en SecureStore. Ahí corren las 20
-  migraciones locales (`data/local/migrations/001` a `020`) y viven las tablas del SDK, de modo
+  de PowerSync con SQLCipher y una clave AES-256 guardada en SecureStore. Ahí corren las 21
+  migraciones locales (`data/local/migrations/001` a `021`) y viven las tablas del SDK, de modo
   que un registro clínico y su comando de subida se escriben en la misma transacción.
 - **Sincronización:** PowerSync replica solo catálogos (`formulario`, `pregunta`,
   `contenido_educativo`). Los signos y respuestas ePRO se suben como comandos de solo inserción
@@ -55,6 +56,9 @@ prueban en Node.
   (avisos tocados o recibidos).
 - **Agenda compartida** (`services/agenda`): intenciones locales, reglas del gateway y alarmas de
   respaldo exactas; el permiso de notificaciones se pide una vez por apertura o con un botón.
+- **Alarmas exactas** (`modules/exact-alarm`, módulo nativo propio en Kotlin): la app declara solo
+  `SCHEDULE_EXACT_ALARM`; una tarjeta pide «Alarmas y recordatorios» y, al concederlo, se
+  reprograman todos los avisos.
 
 ## Modos y configuración
 
@@ -62,7 +66,7 @@ El modo se fija al compilar con `EXPO_PUBLIC_APP_ENV`. Los dos entran solo con G
 
 | Modo               | Uso                                                                                          |
 | ------------------ | -------------------------------------------------------------------------------------------- |
-| `universidad-demo` | Despliegue universitario; es el APK que compila CI en cada push a `main`.                    |
+| `universidad-demo` | Despliegue de evaluación; es el APK que compila CI en cada push a `main`.                    |
 | `production`       | Preparado en el código (exige HTTPS, emisor y clave pública); aún sin perfil de compilación. |
 
 El modo `demo` (pacientes A y B elegidos sin Google) se retiró el 26-11-2026. Sin
@@ -89,7 +93,7 @@ pnpm --filter @modulo-movil-oncologia/mobile start
 pnpm --filter @modulo-movil-oncologia/mobile android
 ```
 
-Para desarrollar contra el servidor universitario, define antes `EXPO_PUBLIC_APP_ENV=universidad-demo`
+Para desarrollar contra el servidor de evaluación, define antes `EXPO_PUBLIC_APP_ENV=universidad-demo`
 y las variables `EXPO_PUBLIC_*` de la sección anterior (las mismas que usa
 `.github/workflows/build-apk.yml`).
 
@@ -106,7 +110,7 @@ pnpm --filter @modulo-movil-oncologia/mobile run doctor
 pnpm --filter @modulo-movil-oncologia/mobile run bundle:android
 ```
 
-Al 26-11-2026: **1.125 pruebas Vitest** y **336 pruebas Jest**, todas en verde. Las de SQLite usan
+Al 04-12-2026: **1.126 pruebas Vitest** y **379 pruebas Jest**, todas en verde. Las de SQLite usan
 una base real (`data/local/testing/sqlite-test-harness.ts`), no simulaciones.
 
 Las pruebas de extremo a extremo en Android (7 flujos de Maestro) están en [e2e/](e2e/README.md);
@@ -120,14 +124,20 @@ El 13 y 17-11-2026 se ejecutaron 13 pruebas en un Redmi 13C 5G (Android 14, Hype
 adb: permisos, alarmas exactas, avisos con la app cerrada, tras reinicio, en reposo profundo, con
 ahorro de batería y sin red, tiempo de apertura del PDF (máximo 1,23 s, RNF-06 < 3 s), TalkBack y
 letra máxima. Los hallazgos se corrigieron en los PR #28 a #34 y se verificaron de nuevo en el
-teléfono. El detalle está en el Anexo D del informe.
+teléfono. El detalle está en el Anexo C del informe.
 
 Del 24 al 26-11-2026 se ejecutó en el mismo teléfono un segundo lote, R01 a R15, sobre las
 correcciones de los PR #36 a #49: cola de sincronización, código sin conexión, cierre de sesión,
 push tras cambiar de cuenta, operador del simulador, cambio de día a medianoche, renovación de
 sesión, agenda, visor PDF, identificación en reportes y un recorrido general. Las 15 terminaron
-con éxito, con sus límites escritos en el Anexo D. Los hallazgos y la limpieza final se
+con éxito, con sus límites escritos en el Anexo C. Los hallazgos y la limpieza final se
 resolvieron en los PR #50 a #60.
+
+El 03-12-2026 se probaron en el mismo teléfono las correcciones de las observaciones del profesor
+guía y de la auditoría de código (PR #84 a #100): alarmas exactas sin `USE_EXACT_ALARM` (el respaldo
+local sonó a la hora exacta en modo avión), gráfico de temperatura con el umbral de 37,5 °C,
+tiempo de la orientación UKONS v3 (153 a 198 ms, RNF-02), renovación de sesión fallida sin cerrar la
+sesión local (RNF-05), revocación del consentimiento y aviso de sesión en Inicio.
 
 RNF-05 (cambio de paciente en menos de 1 s) se midió con video a 60 cuadros/s en 5 cierres de
 sesión: la pantalla de acceso queda visible en 0,40 a 0,43 s. El drenaje posterior (cancelar avisos
@@ -153,16 +163,21 @@ correo), el archivo queda fuera del control de la app; por eso el aviso previo.
 
 ## Limitaciones conocidas
 
-- La orientación de síntomas aplica UKONS v3 adaptada al paciente con las decisiones D1 a D7 aprobadas por
-  el profesor guía (01-12-2026); no se validó con pacientes reales y no avisa a ningún profesional.
-- Las reglas de PowerSync solo admiten a los pacientes sintéticos A y B.
+- La orientación de síntomas aplica UKONS v3 adaptada al paciente con las decisiones D1 a D6
+  aprobadas por el enfermero guía (01-12-2026); no se validó con pacientes reales y no avisa a
+  ningún profesional. No consta una licencia escrita de UKONS: es un prototipo académico.
+- Las reglas de PowerSync autorizan con `auth.user_id()` contra `qc_demo_paciente`, la tabla de
+  pacientes del simulador; antes de cualquier uso real hay que reescribirlas contra el módulo
+  clínico (`infra/universidad/powersync/sync-config.yaml`).
+- La revocación del consentimiento se guarda en el teléfono: el contrato clínico RC3.2 no tiene una
+  operación para revocarlo, así que el servidor no se entera y el paciente debe avisar a su equipo.
 - La retención de datos clínicos de 90 días está implementada pero desactivada
   (`CLINICAL_RETENTION_ENABLED`). Activarla borra datos del teléfono y habría que probarla aparte;
   con datos sintéticos no hace falta (decisión del 26-11-2026).
 - Las 42 guías educativas (76,6 MB por paciente) se descargan también con datos móviles. A
   propósito no se limita a Wi-Fi: las guías de signos de alarma deben estar disponibles sin depender
   de una red Wi-Fi.
-- Durante cada despliegue del servidor universitario la ruta pública responde 503 unos segundos.
+- Durante cada despliegue del servidor la ruta pública responde 503 unos segundos.
   Es normal con un solo servidor; la app guarda todo en el teléfono y reintenta (pruebas R02 y
   R14). Evitarlo exigiría duplicar los servicios.
 - El APK se firma con la clave de depuración: es para la evaluación y se instala a mano. Cambiar a
