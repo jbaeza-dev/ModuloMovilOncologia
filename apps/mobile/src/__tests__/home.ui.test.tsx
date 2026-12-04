@@ -142,6 +142,8 @@ const mockLocalData = {
 
 jest.mock('../providers/LocalDataProvider', () => ({
   useLocalData: () => mockLocalData,
+  // El aviso de sesión de Inicio lee la sesión con este hook; sin sesión no se muestra.
+  useOptionalLocalData: () => mockLocalData,
 }));
 
 let mockReminderState = {

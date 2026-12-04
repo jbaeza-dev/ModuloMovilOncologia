@@ -1,4 +1,5 @@
 import { useProfileIdentity } from '../profile/IdentityProfileScreens';
+import { SessionNotice } from '../access/SessionScreens';
 import { registerNativePush } from '../../services/session/native-session';
 import { MedicationDaySection } from './MedicationDaySection';
 import { router, useFocusEffect } from 'expo-router';
@@ -406,6 +407,8 @@ export function HomeScreen() {
           />
         </InfoCard>
       ) : null}
+
+      <SessionNotice />
 
       <View style={styles.section}>
         <SectionTitle>Para hoy</SectionTitle>
