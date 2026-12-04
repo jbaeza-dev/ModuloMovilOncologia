@@ -40,8 +40,10 @@ describe('contexto clínico en SQLite', () => {
     const teamB = await repoB.assignedMedicalTeam();
     expect(teamB.map((t) => t.nombre)).toEqual(['Dr. Martín Vega']);
 
-    // Términos
-    const terms = await repoA.listTerms();
+    // Términos sembrados en la tabla local (el consentimiento lo gestiona la sesión en línea)
+    const terms = await database.all<{ termino_id: string }>(
+      'SELECT termino_id FROM definicion_terminos_cache',
+    );
     expect(terms.map((t) => t.termino_id)).toContain('term-piloto-quimiocare');
     expect(terms.map((t) => t.termino_id)).toContain('term-seguimiento-sintomatico');
   });
@@ -86,13 +88,14 @@ describe('contexto clínico en SQLite', () => {
       ),
     ).rejects.toThrow();
 
-    // 2. Crear un consentimiento para Paciente A
-    const repoA = createPatientRepository(
-      database,
-      patientA,
-      ids('consent-a-uuid', 'event-a-uuid', 'queue-a-uuid'),
+    // 2. Crear un consentimiento para Paciente A directamente en la tabla
+    const consentId = 'consent-a-uuid';
+    await database.run(
+      `INSERT INTO consentimiento_usuario (
+         id, paciente_id, termino_id, version, estado, fecha_otorgamiento, creado_en
+       ) VALUES (?, ?, 'term-piloto-quimiocare', '1.0', 'otorgado', ?, ?)`,
+      [consentId, patientA, '2026-10-01T10:00:00Z', '2026-10-01T10:00:00Z'],
     );
-    const { consentId } = await repoA.grantConsent('term-piloto-quimiocare', '1.0');
 
     // Intentar asociar un evento_consentimiento para paciente B con el consentimiento de paciente A
     // viola la FK compuesta (consentimiento_id, paciente_id, termino_id, version)

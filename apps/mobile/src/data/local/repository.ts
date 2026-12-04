@@ -4,7 +4,6 @@ import type { SqlConnection } from './core/sql';
 import { normalizeVitalValues, validateCaptureTimestamp, type VitalValues } from './validation';
 import { createFormRepository } from './forms/form-repository';
 import { createClinicalContextRepository } from './clinical-context/clinical-context-repository';
-import { createConsentRepository } from './consents/consent-repository';
 import { createReportRepository } from './reports/report-repository';
 import { createEducationRepository } from './education/education-repository';
 import { createReminderRepository } from './reminders/reminder-repository';
@@ -399,7 +398,6 @@ export function createPatientRepository(
 
     ...createFormRepository(database, patientId, newId, now, clinicalHook),
     ...createClinicalContextRepository(database, patientId),
-    ...createConsentRepository(database, patientId, newId, now),
     reports: reportRepo,
     education: createEducationRepository(database, patientId, now),
     reminders: createReminderRepository(database, patientId, now, newId),
