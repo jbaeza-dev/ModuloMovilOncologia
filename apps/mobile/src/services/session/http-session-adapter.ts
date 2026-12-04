@@ -227,9 +227,12 @@ export class HttpSessionAdapter implements SessionAdapter {
         );
       }
       this.current = stored.credentials;
+      // La revocación es local: se conoce aunque el servidor no responda (auditoría #1).
+      const revokedAt = await this.localRevocation(stored.credentials.owner);
       this.update({
         user: stored.identity?.user ?? this.user(stored.credentials.owner),
         identity: stored.identity,
+        consentRevokedAt: revokedAt,
         stale: true,
         state: 'reauthenticating',
       });
@@ -255,6 +258,7 @@ export class HttpSessionAdapter implements SessionAdapter {
         consent: null,
         terms: null,
         uploadAllowed: false,
+        consentRevokedAt: null,
         stale: true,
         message:
           'No se pudo recuperar la sesión. Vuelve a autenticarte; tus capturas se conservan.',
@@ -297,6 +301,7 @@ export class HttpSessionAdapter implements SessionAdapter {
       consent: null,
       terms: null,
       uploadAllowed: false,
+      consentRevokedAt: null,
       stale: true,
       message: null,
     });
@@ -351,6 +356,8 @@ export class HttpSessionAdapter implements SessionAdapter {
     const identity = this.snapshot.identity;
     if (!identity) return 'reauthenticating';
     if (identity.profile.estado_incorporacion !== 'COMPLETO') return 'profile_incomplete';
+    // El servidor conserva la aceptación; la revocación hecha en la app prevalece (auditoría #2).
+    if (this.snapshot.consentRevokedAt) return 'terms_pending';
     const { consent, terms } = this.snapshot;
     if (consent?.requiere_aceptacion || (consent && terms && !check.canUpload(consent, terms)))
       return 'terms_pending';
@@ -558,8 +565,17 @@ export class HttpSessionAdapter implements SessionAdapter {
         user,
         stale: isStale,
         ...(complete && !isStale ? {} : { uploadAllowed: false }),
-        state: complete ? 'context_ready' : 'profile_incomplete',
-        message: complete ? null : 'Completa tus datos para habilitar las operaciones online.',
+        // Con revocación local, el estado no pasa por «listo» antes de consultar el consentimiento.
+        state: !complete
+          ? 'profile_incomplete'
+          : this.snapshot.consentRevokedAt
+            ? 'terms_pending'
+            : 'context_ready',
+        message: !complete
+          ? 'Completa tus datos para habilitar las operaciones online.'
+          : this.snapshot.consentRevokedAt
+            ? REVOKED_MESSAGE
+            : null,
       });
       await this.persist();
       this.assert(epoch, owner);
@@ -745,6 +761,9 @@ export class HttpSessionAdapter implements SessionAdapter {
     const epoch = this.epoch,
       owner = this.current?.owner;
     if (!owner) throw new SessionFailure('expired');
+    // Con la revocación local no se sube nada: se rechaza sin consultar al servidor (auditoría #10).
+    if (await this.localRevocation(owner)) throw new SessionFailure('denied');
+    this.assert(epoch, owner);
     if (this.snapshot.stale || !this.snapshot.identity) {
       if (this.now() < this.syncRetryAt)
         throw new SessionFailure('unavailable', 0, 'clinical', 'throttled');

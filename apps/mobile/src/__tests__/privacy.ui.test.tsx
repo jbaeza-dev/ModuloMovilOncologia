@@ -8,6 +8,19 @@ type Snapshot = {
   uploadAllowed: boolean;
   consentRevokedAt: string | null;
   message: string | null;
+  consent: unknown;
+  terms: unknown;
+};
+const terms = { id: 'terminos-1', version: '1.0', vigente: true };
+const acceptedConsent = {
+  requiere_aceptacion: false,
+  terminos_vigentes: terms,
+  consentimiento_actual: {
+    id: 'acto-1',
+    definicion_terminos_id: 'terminos-1',
+    otorgado_el: '2026-12-03T12:00:00.000Z',
+    revocado: false,
+  },
 };
 const listeners = new Set<() => void>();
 let snapshot: Snapshot;
@@ -58,6 +71,8 @@ beforeEach(() => {
     uploadAllowed: true,
     consentRevokedAt: null,
     message: null,
+    consent: acceptedConsent,
+    terms,
   };
   listeners.clear();
   fakeSession.revokeConsent.mockClear();
@@ -99,6 +114,22 @@ describe('Privacidad y mis datos (A.5, Ley 21.719)', () => {
     expect(screen.getByText(/Revocaste tu consentimiento el/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Revocar mi consentimiento' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Volver a aceptar los términos' }));
+    expect(mockPush).toHaveBeenCalledWith('/perfil/consentimientos');
+  });
+
+  // Auditoría ff82035, hallazgo #6: no se ofrece revocar un consentimiento no otorgado o sin verificar.
+  it.each([
+    ['con términos pendientes', { ...acceptedConsent, requiere_aceptacion: true }],
+    ['sin verificar (sin conexión)', null],
+  ])('%s no ofrece revocar y lleva a revisar los términos', async (_caso, consent) => {
+    snapshot = { ...snapshot, consent, uploadAllowed: false, state: 'terms_pending' };
+    await render(<PrivacyScreen />);
+    expect(screen.queryByRole('button', { name: 'Revocar mi consentimiento' })).toBeNull();
+    expect(screen.queryByText(/Diste tu consentimiento/)).toBeNull();
+    expect(screen.getByText(/Aún no has aceptado los términos vigentes/)).toBeTruthy();
+    await fireEvent.press(
+      screen.getByRole('button', { name: 'Revisar términos y consentimiento' }),
+    );
     expect(mockPush).toHaveBeenCalledWith('/perfil/consentimientos');
   });
 });
